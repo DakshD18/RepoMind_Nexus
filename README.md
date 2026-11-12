@@ -1,46 +1,66 @@
-# 🧠 RepoMind
+# RepoMind 🧠
 
-### The Living Intelligence Layer for Every GitHub Repository
+### Agentic AI-Powered Repository Intelligence Platform
 
-> **Connect any GitHub repository. Understand everything. Instantly.**
+RepoMind is an intelligent repository analysis platform designed to help developers understand, investigate, and navigate complex codebases using RAG, static code analysis, and Agentic AI.
 
-RepoMind is an AI-powered repository intelligence platform that helps developers understand an entire GitHub repository — its code, architecture, history, dependencies, and evolution.
+It combines contextual code retrieval with deterministic repository analysis and autonomous AI agents to provide deeper insights into code structure, dependencies, potential risks, and changes across a software project.
 
-Instead of spending hours searching through files, commits, and documentation, developers can simply ask the repository.
+## 🎯 Problem Statement
 
-## 🚨 The Problem
+Understanding and maintaining large codebases is challenging. Developers often spend significant time navigating files, tracing dependencies, identifying relationships between components, debugging issues, and assessing the impact of code changes.
 
-Understanding an unfamiliar codebase can take days or even weeks. Developers often have to jump between:
+Conventional code search and AI assistants can retrieve information or generate explanations, but they may lack reliable repository-wide context and the ability to perform structured, multi-step investigations.
 
-- 📁 Source files
-- 📚 Documentation
-- 🔀 Git commits & Pull Requests
-- 🐛 Issues
-- 👨‍💻 Other developers
+**RepoMind aims to bridge this gap by combining repository intelligence with Agentic AI, enabling developers to move beyond searching code towards intelligently investigating and understanding entire codebases.**
 
-The knowledge exists, but it's **scattered across the repository**. RepoMind brings this knowledge together and turns the repository into a **living, searchable intelligence layer**.
+## ✨ Key Features
 
-## ✨ Features
+- **Repository Intelligence:** Analyze repository structures, files, modules, and code relationships.
+- **Contextual Code Search (RAG):** Retrieve relevant code snippets using embeddings and vector search to generate context-aware responses.
+- **Dependency Analysis:** Build and explore forward and reverse dependency relationships across repository files.
+- **Impact Analysis:** Identify potentially affected components and estimate the risk associated with code changes.
+- **Repository Health Analysis:** Evaluate code complexity, duplication, documentation, and other quality indicators.
+- **Architecture Analysis:** Understand repository organization, architectural relationships, and component structure.
+- **AI-Assisted Investigation:** Leverage LLMs to interpret repository information and provide contextual explanations.
+- **Agentic Repository Investigation:** Enable AI agents to reason through developer queries, select appropriate tools, execute repository analysis, observe results, and perform multi-step investigations.
+- **Tool-Based Intelligence:** Connect agents to deterministic backend capabilities for repository search, dependency analysis, impact assessment, and other operations.
 
-- 💬 **Repository Intelligence** — Chat with your entire codebase and get source-grounded answers.
-- 🧠 **Repository Memory** — Understand why changes were made by analyzing commits, PRs, and repository history.
-- 💥 **Impact Analysis** — Identify affected files and dependencies before making changes.
-- 📊 **Repository Health** — Get insights into code quality, maintainability, security, and technical debt.
-- ⚡ **Productivity Intelligence** — Generate release notes, changelogs, sprint summaries, and documentation from repository activity.
+## 🤖 Agentic AI Layer
 
-## 🛠️ Tech Stack
+RepoMind is being evolved towards an agentic architecture where an AI agent acts as an intelligent investigation layer over existing repository analysis services.
 
-**Frontend:** React, TypeScript, Vite, MUI  
-**Backend:** Django, Django REST Framework  
-**AI:** Google Gemini, RAG, Sentence Transformers  
-**Database:** PostgreSQL + pgvector  
-**Repository Analysis:** GitPython, Tree-sitter  
-**Authentication:** Google OAuth + JWT
+Instead of relying only on direct LLM responses, the agent can:
 
-## 🎯 Vision
+- Understand developer queries and break them into investigation steps.
+- Decide which repository tools and analysis services are required.
+- Execute function calls to retrieve relevant repository information.
+- Analyze dependencies and investigate potential change impacts.
+- Use tool outputs to determine subsequent actions.
+- Combine findings into structured, evidence-grounded responses.
 
-Most AI coding assistants help developers **write code**.
+The architecture follows a **Reason → Act → Observe → Repeat** approach, allowing the agent to conduct multi-step repository investigations.
 
-**RepoMind helps developers understand software.**
+Deterministic services handle actual code parsing, dependency resolution, and impact calculations, while the LLM handles reasoning, tool selection, and interpretation.
 
-> **Connect. Understand. Build.**
+## 🏗️ Technology Stack
+
+| Component | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| Backend | Python, Django, Django REST Framework |
+| LLM Integration | Google Gemini |
+| Retrieval | RAG, Embeddings, Vector Search |
+| Code Analysis | Python AST, Tree-sitter |
+| Database | SQLite / PostgreSQL, pgvector |
+| Agentic AI | LLM Function Calling, Tool Execution, Agent Loop |
+
+## 🚀 Project Vision
+
+The long-term vision of RepoMind is to evolve into an intelligent, agentic development companion capable of understanding repositories, investigating bugs, tracing dependencies, analyzing code changes, reviewing pull requests, identifying potential risks, and assisting developers with evidence-based recommendations.
+
+By combining deterministic code intelligence with autonomous AI reasoning, RepoMind aims to make software development and repository understanding more efficient, contextual, and reliable.
+
+---
+
+**RepoMind — From Code Search to Intelligent Repository Investigation.**
