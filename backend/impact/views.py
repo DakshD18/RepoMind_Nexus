@@ -9,6 +9,7 @@ Enforces:
 
 import os
 from pathlib import Path
+from typing import List
 from django.conf import settings
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -18,7 +19,7 @@ from rest_framework.permissions import IsAuthenticated
 from repositories.models import Repository
 from .resolver import validate_safe_path, SecurityException
 from .graph import build_dependency_graph
-from .analyzer import analyze_file_impact
+from .analyzer import analyze_file_impact, analyze_multi_file_impact, analyze_symbol_impact
 from .advisory import generate_ai_advisory
 
 
@@ -75,8 +76,10 @@ class ImpactFilesView(APIView):
 class ImpactAnalysisView(APIView):
     """
     POST /api/repositories/<pk>/impact/
-    Body: { "file_path": "backend/api/models.py", "force_rebuild": false }
-    Calculates impact of changing the given file.
+    Body:
+      Single-file: { "file_path": "backend/api/models.py", "force_rebuild": false }
+      Multi-file:  { "file_paths": ["api/models.py", "api/views.py"], "force_rebuild": false }
+    Calculates impact of changing the given file(s).
     """
     permission_classes = [IsAuthenticated]
 
@@ -88,45 +91,120 @@ class ImpactAnalysisView(APIView):
             return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
 
         file_path = request.data.get('file_path')
-        if not file_path or not isinstance(file_path, str) or not file_path.strip():
+        file_paths = request.data.get('file_paths')
+
+        if file_path is None and file_paths is None:
             return Response(
-                {'error': 'A valid "file_path" string is required.'},
+                {'error': 'A valid "file_path" string or "file_paths" list is required.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         force_rebuild = bool(request.data.get('force_rebuild', False))
 
-        # Security check: prevent path traversal outside repo
-        try:
-            target_full_path = validate_safe_path(repo_dir, file_path)
-            normalized_rel_path = str(target_full_path.relative_to(repo_dir))
-        except SecurityException as se:
+        # ── Branch A: Single-File Analysis (Exact Legacy Behavior) ────────────
+        if file_path is not None:
+            if not isinstance(file_path, str) or not file_path.strip():
+                return Response(
+                    {'error': 'A valid "file_path" string is required.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Security check: prevent path traversal outside repo
+            try:
+                target_full_path = validate_safe_path(repo_dir, file_path)
+                normalized_rel_path = str(target_full_path.relative_to(repo_dir))
+            except SecurityException as se:
+                return Response(
+                    {'error': f'Security violation: {str(se)}'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            except FileNotFoundError as fe:
+                return Response(
+                    {'error': f'File not found: {str(fe)}'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            except ValueError as ve:
+                return Response(
+                    {'error': str(ve)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Build or load graph
+            graph = build_dependency_graph(repo.id, repo_dir, force_rebuild=force_rebuild)
+
+            if normalized_rel_path not in graph.all_files:
+                return Response(
+                    {'error': f"File '{normalized_rel_path}' is not a supported source code file in this repository."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Check if symbol-level analysis is requested
+            symbol_name = request.data.get('symbol_name') or request.data.get('target_symbol')
+            if symbol_name is not None:
+                if not isinstance(symbol_name, str) or not symbol_name.strip():
+                    return Response(
+                        {'error': 'A valid "symbol_name" string is required when requesting symbol-level impact analysis.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                impact_result = analyze_symbol_impact(graph, normalized_rel_path, symbol_name.strip())
+                ai_advisory = generate_ai_advisory(impact_result)
+                impact_result['ai_advisory'] = ai_advisory
+                return Response(impact_result, status=status.HTTP_200_OK)
+
+            # Calculate impact
+            impact_result = analyze_file_impact(graph, normalized_rel_path)
+
+            # Optional Gemini advisory
+            ai_advisory = generate_ai_advisory(impact_result)
+            impact_result['ai_advisory'] = ai_advisory
+
+            return Response(impact_result, status=status.HTTP_200_OK)
+
+        # ── Branch B: Multi-File Analysis (Composite Engine) ───────────────────
+        if not isinstance(file_paths, list) or len(file_paths) == 0:
             return Response(
-                {'error': f'Security violation: {str(se)}'},
+                {'error': '"file_paths" must be a non-empty list of file path strings.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        except FileNotFoundError as fe:
-            return Response(
-                {'error': f'File not found: {str(fe)}'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        except ValueError as ve:
-            return Response(
-                {'error': str(ve)},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+
+        normalized_rel_paths: List[str] = []
+        for fp in file_paths:
+            if not isinstance(fp, str) or not fp.strip():
+                return Response(
+                    {'error': f'Invalid file path entry in "file_paths": {fp}'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                full_p = validate_safe_path(repo_dir, fp)
+                normalized_rel_paths.append(str(full_p.relative_to(repo_dir)))
+            except SecurityException as se:
+                return Response(
+                    {'error': f'Security violation: {str(se)}'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            except FileNotFoundError as fe:
+                return Response(
+                    {'error': f'File not found: {str(fe)}'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            except ValueError as ve:
+                return Response(
+                    {'error': str(ve)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         # Build or load graph
         graph = build_dependency_graph(repo.id, repo_dir, force_rebuild=force_rebuild)
 
-        if normalized_rel_path not in graph.all_files:
+        unsupported = [p for p in normalized_rel_paths if p not in graph.all_files]
+        if unsupported:
             return Response(
-                {'error': f"File '{normalized_rel_path}' is not a supported source code file in this repository."},
+                {'error': f"File(s) not supported source code in this repository: {', '.join(unsupported)}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Calculate impact
-        impact_result = analyze_file_impact(graph, normalized_rel_path)
+        # Calculate multi-file impact
+        impact_result = analyze_multi_file_impact(graph, normalized_rel_paths)
 
         # Optional Gemini advisory
         ai_advisory = generate_ai_advisory(impact_result)
