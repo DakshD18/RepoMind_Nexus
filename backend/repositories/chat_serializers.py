@@ -35,6 +35,8 @@ class ChatSessionListSerializer(serializers.ModelSerializer):
 
 
 class ChatRequestSerializer(serializers.Serializer):
-    message = serializers.CharField(min_length=1, max_length=2000)
+    message = serializers.CharField(min_length=1, max_length=4000)
     session_id = serializers.IntegerField(required=False, allow_null=True)
     debug = serializers.BooleanField(required=False, default=False)
+    agent_mode = serializers.BooleanField(required=False, default=False)
+    max_iterations = serializers.IntegerField(required=False, default=8, min_value=1, max_value=12)

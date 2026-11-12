@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'health',
     'productivity',
     'architecture',
+    'agent',
 ]
 
 MIDDLEWARE = [

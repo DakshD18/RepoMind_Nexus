@@ -41,6 +41,14 @@ from .graph import (
     CACHE_SCHEMA_VERSION,
 )
 from .analyzer import analyze_file_impact, analyze_multi_file_impact, analyze_symbol_impact
+from .tools import (
+    list_impact_files,
+    analyze_file_impact_tool,
+    analyze_multi_file_impact_tool,
+    analyze_symbol_impact_tool,
+    execute_impact_tool,
+    IMPACT_AGENT_TOOL_SCHEMAS,
+)
 
 
 class ImpactResolverTests(TestCase):
@@ -859,4 +867,178 @@ class SymbolImpactAnalyzerTests(TestCase):
         finally:
             if api_repo_dir.exists():
                 shutil.rmtree(api_repo_dir, ignore_errors=True)
+
+
+class ImpactAgentToolsTests(TestCase):
+    def setUp(self):
+        from django.conf import settings
+        self.user1 = User.objects.create_user(username='tool_user1', password='password123')
+        self.user2 = User.objects.create_user(username='tool_user2', password='password123')
+
+        self.repo1 = Repository.objects.create(
+            user=self.user1,
+            url='https://github.com/tool_user1/repo1',
+            owner='tool_user1',
+            name='repo1',
+            status=Repository.Status.SUCCESS,
+        )
+
+        self.repo1_dir = settings.CLONED_REPOS_DIR / f"{self.repo1.owner}_{self.repo1.name}_{self.repo1.id}"
+        self.repo1_dir.mkdir(parents=True, exist_ok=True)
+
+        (self.repo1_dir / 'models.py').write_text("class User:\n    pass\n\ndef helper():\n    pass\n")
+        (self.repo1_dir / 'views.py').write_text(
+            "from .models import User, helper\n\n"
+            "def get_user():\n"
+            "    helper()\n"
+            "    return User()\n"
+        )
+        (self.repo1_dir / 'urls.py').write_text(
+            "from .views import get_user\n\n"
+            "def route():\n"
+            "    return get_user()\n"
+        )
+
+    def tearDown(self):
+        if self.repo1_dir.exists():
+            shutil.rmtree(self.repo1_dir, ignore_errors=True)
+
+    def test_tool_user_isolation(self):
+        """
+        Calling any tool with repository_id owned by user1 while authenticated as user2
+        must raise Repository.DoesNotExist, preventing unauthorized IDOR access.
+        """
+        # User 2 attempts to call list_impact_files on User 1's repo
+        with self.assertRaises(Repository.DoesNotExist):
+            list_impact_files(self.user2, self.repo1.id)
+
+        # User 2 attempts to call analyze_file_impact_tool on User 1's repo
+        with self.assertRaises(Repository.DoesNotExist):
+            analyze_file_impact_tool(self.user2, self.repo1.id, 'models.py')
+
+        # User 2 attempts to call analyze_multi_file_impact_tool on User 1's repo
+        with self.assertRaises(Repository.DoesNotExist):
+            analyze_multi_file_impact_tool(self.user2, self.repo1.id, ['models.py'])
+
+        # User 2 attempts to call analyze_symbol_impact_tool on User 1's repo
+        with self.assertRaises(Repository.DoesNotExist):
+            analyze_symbol_impact_tool(self.user2, self.repo1.id, 'models.py', 'User')
+
+        # User 2 attempts to use execute_impact_tool dispatcher on User 1's repo
+        with self.assertRaises(Repository.DoesNotExist):
+            execute_impact_tool(self.user2, self.repo1.id, 'list_impact_files', {})
+
+    def test_tool_path_traversal_blocked(self):
+        """
+        Passing path traversal strings must be caught by validate_safe_path and rejected.
+        """
+        with self.assertRaises(SecurityException):
+            analyze_file_impact_tool(self.user1, self.repo1.id, '../outside.py')
+
+        with self.assertRaises(SecurityException):
+            analyze_multi_file_impact_tool(self.user1, self.repo1.id, ['models.py', '../../outside.py'])
+
+        with self.assertRaises(SecurityException):
+            analyze_symbol_impact_tool(self.user1, self.repo1.id, '../outside.py', 'User')
+
+    def test_tools_end_to_end_and_json_serializable(self):
+        """
+        Verify all 4 core tool functions execute successfully and return clean,
+        JSON-serializable dictionaries.
+        """
+        import json
+
+        # 1. list_impact_files
+        list_res = list_impact_files(self.user1, self.repo1.id)
+        self.assertEqual(list_res['repository_id'], self.repo1.id)
+        self.assertIn('models.py', list_res['files'])
+        self.assertIn('views.py', list_res['files'])
+        self.assertIn('urls.py', list_res['files'])
+        json_list = json.dumps(list_res)
+        self.assertTrue(len(json_list) > 0)
+
+        # 2. analyze_file_impact_tool
+        file_res = analyze_file_impact_tool(self.user1, self.repo1.id, 'models.py')
+        self.assertIn('direct_dependents', file_res)
+        self.assertIn('transitive_dependents', file_res)
+        self.assertEqual(len(file_res['direct_dependents']), 1)
+        self.assertEqual(file_res['direct_dependents'][0]['file_path'], 'views.py')
+        json_file = json.dumps(file_res)
+        self.assertTrue(len(json_file) > 0)
+
+        # 3. analyze_multi_file_impact_tool
+        multi_res = analyze_multi_file_impact_tool(self.user1, self.repo1.id, ['models.py', 'views.py'])
+        self.assertEqual(multi_res['summary']['target_file_count'], 2)
+        self.assertIn('convergence_hubs', multi_res)
+        json_multi = json.dumps(multi_res)
+        self.assertTrue(len(json_multi) > 0)
+
+        # 4. analyze_symbol_impact_tool
+        sym_res = analyze_symbol_impact_tool(self.user1, self.repo1.id, 'models.py', 'helper')
+        self.assertTrue(sym_res['symbol_info']['is_defined'])
+        self.assertEqual(len(sym_res['direct_callers']), 1)
+        self.assertEqual(sym_res['direct_callers'][0]['caller_symbol'], 'get_user')
+        self.assertEqual(len(sym_res['transitive_callers']), 1)
+        self.assertEqual(sym_res['transitive_callers'][0]['caller_symbol'], 'route')
+        self.assertEqual(len(sym_res['active_callers']), 2)
+        json_sym = json.dumps(sym_res)
+        self.assertTrue(len(json_sym) > 0)
+
+    def test_execute_impact_tool_dispatcher(self):
+        """
+        Verify execute_impact_tool dispatches all 4 tool schemas, ignores spoofed tenant parameters,
+        and rejects unknown tool names.
+        """
+        # 1. Dispatch list_impact_files
+        res1 = execute_impact_tool(self.user1, self.repo1.id, 'list_impact_files', {})
+        self.assertIn('files', res1)
+
+        # 2. Dispatch analyze_file_impact with spoofed arguments
+        spoofed_args = {
+            'repository_id': 99999,
+            'user': 'spoofed_admin',
+            'file_path': 'models.py',
+            'max_depth': 4,
+        }
+        res2 = execute_impact_tool(self.user1, self.repo1.id, 'analyze_file_impact', spoofed_args)
+        self.assertEqual(res2['target_file'], 'models.py')
+        self.assertEqual(res2['repository_id'], self.repo1.id)
+
+        # 3. Dispatch analyze_multi_file_impact
+        res3 = execute_impact_tool(
+            self.user1,
+            self.repo1.id,
+            'analyze_multi_file_impact',
+            {'file_paths': ['models.py', 'urls.py']},
+        )
+        self.assertEqual(res3['summary']['target_file_count'], 2)
+
+        # 4. Dispatch analyze_symbol_impact
+        res4 = execute_impact_tool(
+            self.user1,
+            self.repo1.id,
+            'analyze_symbol_impact',
+            {'file_path': 'models.py', 'symbol_name': 'helper'},
+        )
+        self.assertEqual(res4['target_symbol'], 'helper')
+
+        # 5. Unknown tool rejected
+        with self.assertRaises(ValueError) as ctx:
+            execute_impact_tool(self.user1, self.repo1.id, 'non_existent_tool', {})
+        self.assertIn('Unknown tool', str(ctx.exception))
+
+    def test_tool_max_depth_clamping(self):
+        """
+        Verify that extreme max_depth parameters are clamped safely to [1, 10].
+        """
+        # Huge depth (e.g. 999) clamped to 10
+        res_high = analyze_file_impact_tool(self.user1, self.repo1.id, 'models.py', max_depth=999)
+        self.assertIn('direct_dependents', res_high)
+
+        # Negative depth clamped to 1
+        res_low = analyze_file_impact_tool(self.user1, self.repo1.id, 'models.py', max_depth=-5)
+        self.assertIn('direct_dependents', res_low)
+        # With max_depth=1, urls.py (at depth 2) should not be reached
+        self.assertEqual(len(res_low['transitive_dependents']), 0)
+
 

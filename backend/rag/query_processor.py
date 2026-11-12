@@ -18,7 +18,7 @@ irrelevant chunks because the pronoun has no embedding signal.
 
 import re
 import logging
-from typing import Optional
+from typing import Optional, List, Dict, Any
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ _HISTORY_SCAN_TURNS = 2
 _MIN_IDENT_LEN = 4
 
 
-def _extract_entities_from_history(history: list[dict]) -> list[str]:
+def _extract_entities_from_history(history: List[Dict[str, Any]]) -> List[str]:
     """
     Extract likely code identifiers from recent conversation history.
     Returns a list of candidate names (PascalCase, camelCase, snake_case).
@@ -59,7 +59,7 @@ def _extract_entities_from_history(history: list[dict]) -> list[str]:
 
 def build_retrieval_query(
     user_question: str,
-    conversation_history: Optional[list[dict]] = None,
+    conversation_history: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     """
     Build an enriched retrieval query from the user question + recent context.

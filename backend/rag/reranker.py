@@ -370,13 +370,13 @@ def detect_query_type(query: str) -> str:
     if _CONFIGURATION_PHRASES.search(query):
         return QueryType.CONFIGURATION
 
-    # 9. APIs and endpoints
-    if _API_PHRASES.search(query):
-        return QueryType.API
-
-    # 10. Exact API routes
+    # 9. Exact API routes
     if extract_routes(query):
         return QueryType.ROUTE
+
+    # 10. APIs and endpoints
+    if _API_PHRASES.search(query):
+        return QueryType.API
 
     # 11. Implementation / logic queries
     if _IMPLEMENTATION_PHRASES.search(query):

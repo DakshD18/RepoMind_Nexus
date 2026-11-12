@@ -110,6 +110,85 @@ class ChatView(APIView):
         message = serializer.validated_data['message']
         session_id = serializer.validated_data.get('session_id')
         debug = serializer.validated_data.get('debug', False)
+        agent_mode = serializer.validated_data.get('agent_mode', False)
+        max_iterations = serializer.validated_data.get('max_iterations', 8)
+
+        if agent_mode:
+            from agent.engine import run_agent_investigation
+            from rag.services import _auto_title_from_question
+            from repositories.models import ChatMessage
+
+            if session_id:
+                try:
+                    session = ChatSession.objects.get(pk=session_id, repository=repo, user=request.user)
+                except ChatSession.DoesNotExist:
+                    session = ChatSession.objects.create(
+                        user=request.user,
+                        repository=repo,
+                        title=_auto_title_from_question(message),
+                    )
+            else:
+                session = ChatSession.objects.create(
+                    user=request.user,
+                    repository=repo,
+                    title=_auto_title_from_question(message),
+                )
+
+            # Retrieve prior messages for chat_history
+            chat_history = []
+            for msg in session.messages.order_by('created_at'):
+                role = 'user' if msg.role == ChatMessage.ROLE_USER else 'model'
+                chat_history.append({'role': role, 'content': msg.content})
+
+            # Save user message
+            ChatMessage.objects.create(
+                session=session,
+                role=ChatMessage.ROLE_USER,
+                content=message,
+            )
+
+            llm_client = getattr(request, '_llm_client', None)
+
+            try:
+                agent_result = run_agent_investigation(
+                    user=request.user,
+                    repository_id=repo.id,
+                    query=message,
+                    max_iterations=max_iterations,
+                    chat_history=chat_history,
+                    llm_client=llm_client,
+                )
+            except Exception as e:
+                logger.exception("Agent mode execution failed for repo %d: %s", pk, e)
+                return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            assistant_msg = ChatMessage.objects.create(
+                session=session,
+                role=ChatMessage.ROLE_ASSISTANT,
+                content=agent_result.get('answer', ''),
+                sources=agent_result.get('evidence_citations', []),
+            )
+            if session.title == 'New Chat':
+                session.title = _auto_title_from_question(message)
+            session.save(update_fields=['title', 'updated_at'])
+
+            response_data = {
+                'session_id': session.id,
+                'title': session.title,
+                'message_id': assistant_msg.id,
+                'message': agent_result.get('answer', ''),
+                'response': agent_result.get('answer', ''),
+                'answer': agent_result.get('answer', ''),
+                'sources': agent_result.get('evidence_citations', []),
+                'agent_mode': True,
+                'status': agent_result.get('status', 'completed'),
+                'evidence_citations': agent_result.get('evidence_citations', []),
+                'investigation_trace': agent_result.get('investigation_trace', []),
+                'visited_files': agent_result.get('visited_files', []),
+                'tools_used': agent_result.get('tools_used', []),
+                'summary': agent_result.get('summary', {}),
+            }
+            return Response(response_data, status=status.HTTP_200_OK)
 
         from rag.services import handle_chat, RepositoryNotIndexedError, RepositoryNotFoundError
 

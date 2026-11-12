@@ -19,6 +19,9 @@ urlpatterns = [
     path('<int:pk>/sessions/', ChatSessionListView.as_view(), name='chat-session-list'),
     path('<int:pk>/sessions/<int:session_id>/', ChatSessionDetailView.as_view(), name='chat-session-detail'),
 
+    # Phase 5 — Agentic Investigation
+    path('<int:pk>/investigate/', include('agent.urls')),
+
     # Phase 4 — Impact Analysis
     path('<int:pk>/impact/', include('impact.urls')),
 
