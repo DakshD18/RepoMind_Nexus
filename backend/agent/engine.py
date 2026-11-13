@@ -257,6 +257,39 @@ def _extract_candidate_components(candidate: Any) -> Tuple[str, List[Any]]:
 
 # ─── 3. Custom ReAct Agent Investigation Loop ─────────────────────────────────
 
+def _generate_with_fallback(client: Any, primary_model: str, contents: Any, config: Any) -> Any:
+    """
+    Executes generate_content with primary_model, automatically falling back across
+    fast/lightweight alternative models if temporary 503 capacity or 429 rate limit spikes occur.
+    """
+    candidate_models = [primary_model]
+    for alt in ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite']:
+        if alt not in candidate_models:
+            candidate_models.append(alt)
+
+    last_error = None
+    for model_candidate in candidate_models:
+        try:
+            return client.models.generate_content(
+                model=model_candidate,
+                contents=contents,
+                config=config,
+            )
+        except Exception as e:
+            last_error = e
+            err_str = str(e).lower()
+            if any(term in err_str for term in ['503', 'unavailable', '429', 'resource_exhausted', 'demand', 'capacity']):
+                logger.warning(
+                    "Model %s encountered temporary capacity/quota limit (%s). Falling back to next available model...",
+                    model_candidate,
+                    str(e)[:120],
+                )
+                continue
+            raise e
+
+    raise last_error
+
+
 def run_agent_investigation(
     user: Any,
     repository_id: int,
@@ -345,8 +378,9 @@ def run_agent_investigation(
             tools=gemini_tools,
         )
 
-        response = client.models.generate_content(
-            model=model_name,
+        response = _generate_with_fallback(
+            client=client,
+            primary_model=model_name,
             contents=contents,
             config=config,
         )
@@ -448,8 +482,9 @@ def run_agent_investigation(
     )
 
     try:
-        synth_response = client.models.generate_content(
-            model=model_name,
+        synth_response = _generate_with_fallback(
+            client=client,
+            primary_model=model_name,
             contents=contents,
             config=synthesis_config,
         )

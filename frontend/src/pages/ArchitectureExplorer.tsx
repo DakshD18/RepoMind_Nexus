@@ -592,17 +592,17 @@ export const ArchitectureExplorer: React.FC = () => {
     <DashboardLayout>
       <Box sx={{ py: 3, px: { xs: 2, sm: 3 } }}>
         {/* ─── 1. Header & Metric Cards ──────────────────────────────────────── */}
+        {/* Title Area */}
         <Box
           sx={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            mb: 3,
+            mb: 2.5,
             flexWrap: 'wrap',
             gap: 2,
           }}
         >
-          {/* Title Area */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.8 }}>
             <Box
               sx={{
@@ -629,156 +629,177 @@ export const ArchitectureExplorer: React.FC = () => {
               </Typography>
             </Box>
           </Box>
+        </Box>
 
-          {/* 4 Metric Cards */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-            {/* Metric 1: Files */}
-            <Card
+        {/* 4 Metric Cards - Spread evenly across the whole line */}
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: 'repeat(2, 1fr)',
+              sm: 'repeat(4, 1fr)',
+            },
+            gap: 2,
+            mb: 3,
+            width: '100%',
+          }}
+        >
+          {/* Metric 1: Files */}
+          <Card
+            sx={{
+              background: '#111218',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '12px',
+              p: '12px 18px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              width: '100%',
+              transition: 'all 0.18s ease',
+              '&:hover': { borderColor: 'rgba(255, 210, 31, 0.3)', transform: 'translateY(-1px)' },
+            }}
+          >
+            <Box
               sx={{
-                background: '#111218',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '12px',
-                p: '10px 16px',
+                width: 40,
+                height: 40,
+                borderRadius: '10px',
+                background: 'rgba(255, 210, 31, 0.12)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.2,
-                minWidth: 125,
+                justifyContent: 'center',
+                color: '#ffd21f',
+                flexShrink: 0,
               }}
             >
-              <Box
-                sx={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: '8px',
-                  background: 'rgba(255, 210, 31, 0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ffd21f',
-                }}
-              >
-                <FolderIcon sx={{ fontSize: '1.2rem' }} />
-              </Box>
-              <Box>
-                <Typography sx={{ fontSize: '1.25rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
-                  {overview?.total_files ?? 108}
-                </Typography>
-                <Typography sx={{ fontSize: '0.72rem', color: '#94a3b8' }}>Files</Typography>
-              </Box>
-            </Card>
+              <FolderIcon sx={{ fontSize: '1.35rem' }} />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
+                {overview?.total_files ?? 108}
+              </Typography>
+              <Typography sx={{ fontSize: '0.75rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>Files</Typography>
+            </Box>
+          </Card>
 
-            {/* Metric 2: Dependencies */}
-            <Card
+          {/* Metric 2: Dependencies */}
+          <Card
+            sx={{
+              background: '#111218',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '12px',
+              p: '12px 18px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              width: '100%',
+              transition: 'all 0.18s ease',
+              '&:hover': { borderColor: 'rgba(168, 85, 247, 0.3)', transform: 'translateY(-1px)' },
+            }}
+          >
+            <Box
               sx={{
-                background: '#111218',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '12px',
-                p: '10px 16px',
+                width: 40,
+                height: 40,
+                borderRadius: '10px',
+                background: 'rgba(168, 85, 247, 0.12)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.2,
-                minWidth: 145,
+                justifyContent: 'center',
+                color: '#a855f7',
+                flexShrink: 0,
               }}
             >
-              <Box
-                sx={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: '8px',
-                  background: 'rgba(168, 85, 247, 0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#a855f7',
-                }}
-              >
-                <LanIcon sx={{ fontSize: '1.2rem' }} />
-              </Box>
-              <Box>
-                <Typography sx={{ fontSize: '1.25rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
-                  {overview?.total_dependencies ?? 162}
-                </Typography>
-                <Typography sx={{ fontSize: '0.72rem', color: '#94a3b8' }}>Dependencies</Typography>
-              </Box>
-            </Card>
+              <LanIcon sx={{ fontSize: '1.35rem' }} />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
+                {overview?.total_dependencies ?? 162}
+              </Typography>
+              <Typography sx={{ fontSize: '0.75rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>Dependencies</Typography>
+            </Box>
+          </Card>
 
-            {/* Metric 3: Modules */}
-            <Card
+          {/* Metric 3: Modules */}
+          <Card
+            sx={{
+              background: '#111218',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '12px',
+              p: '12px 18px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              width: '100%',
+              transition: 'all 0.18s ease',
+              '&:hover': { borderColor: 'rgba(16, 185, 129, 0.3)', transform: 'translateY(-1px)' },
+            }}
+          >
+            <Box
               sx={{
-                background: '#111218',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '12px',
-                p: '10px 16px',
+                width: 40,
+                height: 40,
+                borderRadius: '10px',
+                background: 'rgba(16, 185, 129, 0.12)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.2,
-                minWidth: 130,
+                justifyContent: 'center',
+                color: '#10b981',
+                flexShrink: 0,
               }}
             >
-              <Box
-                sx={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: '8px',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#10b981',
-                }}
-              >
-                <LayersIcon sx={{ fontSize: '1.2rem' }} />
-              </Box>
-              <Box>
-                <Typography sx={{ fontSize: '1.25rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
-                  {moduleGraph?.total_modules ?? overview?.total_directories ?? 58}
-                </Typography>
-                <Typography sx={{ fontSize: '0.72rem', color: '#94a3b8' }}>Modules</Typography>
-              </Box>
-            </Card>
+              <LayersIcon sx={{ fontSize: '1.35rem' }} />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
+                {moduleGraph?.total_modules ?? overview?.total_directories ?? 58}
+              </Typography>
+              <Typography sx={{ fontSize: '0.75rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>Modules</Typography>
+            </Box>
+          </Card>
 
-            {/* Metric 4: Architecture Issues */}
-            <Card
+          {/* Metric 4: Architecture Issues */}
+          <Card
+            sx={{
+              background: '#111218',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '12px',
+              p: '12px 18px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              width: '100%',
+              cursor: 'pointer',
+              transition: 'all 0.18s ease',
+              '&:hover': { borderColor: 'rgba(239, 68, 68, 0.4)', transform: 'translateY(-1px)' },
+            }}
+            onClick={() => {
+              setIssuesFilterTab('all');
+              setIssuesDrawerOpen(true);
+            }}
+          >
+            <Box
               sx={{
-                background: '#111218',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '12px',
-                p: '10px 16px',
+                width: 40,
+                height: 40,
+                borderRadius: '10px',
+                background: 'rgba(239, 68, 68, 0.12)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.2,
-                minWidth: 165,
-                cursor: 'pointer',
-                transition: 'all 0.18s ease',
-                '&:hover': { borderColor: 'rgba(239, 68, 68, 0.4)' },
-              }}
-              onClick={() => {
-                setIssuesFilterTab('all');
-                setIssuesDrawerOpen(true);
+                justifyContent: 'center',
+                color: '#ef4444',
+                flexShrink: 0,
               }}
             >
-              <Box
-                sx={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: '8px',
-                  background: 'rgba(239, 68, 68, 0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ef4444',
-                }}
-              >
-                <LinkOffIcon sx={{ fontSize: '1.2rem' }} />
-              </Box>
-              <Box>
-                <Typography sx={{ fontSize: '1.25rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
-                  {findings?.total_findings ?? 357}
-                </Typography>
-                <Typography sx={{ fontSize: '0.72rem', color: '#94a3b8' }}>Architecture Issues</Typography>
-              </Box>
-            </Card>
-          </Box>
+              <LinkOffIcon sx={{ fontSize: '1.35rem' }} />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
+                {findings?.total_findings ?? 357}
+              </Typography>
+              <Typography sx={{ fontSize: '0.75rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>Architecture Issues</Typography>
+            </Box>
+          </Card>
         </Box>
 
         {/* ─── 2. Architecture View Switcher Bar ─────────────────────────────── */}

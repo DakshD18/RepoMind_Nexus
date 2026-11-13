@@ -146,9 +146,20 @@ class RepositoryInvestigateView(APIView):
             )
         except Exception as e:
             logger.exception("Unexpected error in RepositoryInvestigateView for repo %d: %s", repo.id, e)
+            err_msg = str(e)
+            err_lower = err_msg.lower()
+            if any(term in err_lower for term in ['503', 'unavailable', 'high demand', 'capacity', 'overloaded']):
+                safe_message = 'The AI model is currently experiencing high demand. Please wait a few moments and try again.'
+                status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            elif any(term in err_lower for term in ['429', 'rate limit', 'quota', 'resource_exhausted']):
+                safe_message = 'AI rate limit or free-tier quota reached. Please wait a few moments before trying again.'
+                status_code = status.HTTP_429_TOO_MANY_REQUESTS
+            else:
+                safe_message = f'Investigation error: {err_msg}' if err_msg else 'An unexpected error occurred during investigation. Please try again.'
+                status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
             return Response(
-                {'error': 'An unexpected error occurred during investigation. Please try again.'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                {'error': safe_message},
+                status=status_code,
             )
 
         # 8. Persist assistant message

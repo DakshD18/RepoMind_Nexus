@@ -27,6 +27,7 @@ import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined';
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import MemoryIcon from '@mui/icons-material/Memory';
 import FlashOnOutlinedIcon from '@mui/icons-material/FlashOnOutlined';
+import PsychologyOutlinedIcon from '@mui/icons-material/PsychologyOutlined';
 import HealthAndSafetyOutlinedIcon from '@mui/icons-material/HealthAndSafetyOutlined';
 import TimelineOutlinedIcon from '@mui/icons-material/TimelineOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
@@ -115,6 +116,12 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
       text: 'Impact Analysis',
       icon: <FlashOnOutlinedIcon fontSize="small" />,
       path: currentRepoId ? `/repository/${currentRepoId}/impact` : undefined,
+      soon: !currentRepoId,
+    },
+    {
+      text: 'Agent Investigation',
+      icon: <PsychologyOutlinedIcon fontSize="small" />,
+      path: currentRepoId ? `/repository/${currentRepoId}/investigate` : undefined,
       soon: !currentRepoId,
     },
     {

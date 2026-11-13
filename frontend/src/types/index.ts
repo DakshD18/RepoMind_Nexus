@@ -70,6 +70,25 @@ export interface ChatMessage {
   content: string;
   sources: SourceReference[];
   created_at: string;
+  // Phase 5 — Agentic Investigation
+  agent_mode?: boolean;
+  evidence_citations?: Array<{
+    file_path: string;
+    start_line: number;
+    end_line: number;
+    symbol_name: string;
+    source_tool: string;
+  }>;
+  investigation_trace?: Array<{
+    step_number: number;
+    thought: string;
+    tool_name: string;
+    tool_arguments: Record<string, any>;
+    observation_summary: Record<string, any>;
+    is_error: boolean;
+    duration_ms: number;
+  }>;
+  summary?: Record<string, any>;
 }
 
 export interface ChatSession {
@@ -88,6 +107,27 @@ export interface ChatResponse {
   message_id: number;
   answer: string;
   sources: SourceReference[];
+  agent_mode?: boolean;
+  status?: string;
+  evidence_citations?: Array<{
+    file_path: string;
+    start_line: number;
+    end_line: number;
+    symbol_name: string;
+    source_tool: string;
+  }>;
+  investigation_trace?: Array<{
+    step_number: number;
+    thought: string;
+    tool_name: string;
+    tool_arguments: Record<string, any>;
+    observation_summary: Record<string, any>;
+    is_error: boolean;
+    duration_ms: number;
+  }>;
+  visited_files?: string[];
+  tools_used?: string[];
+  summary?: Record<string, any>;
   debug_chunks?: Array<{
     file_path: string;
     symbol_name: string;
@@ -189,5 +229,6 @@ export interface ImpactFilesResponse {
 export * from './health';
 export * from './productivity';
 export * from './architecture';
+export * from './agent';
 
 

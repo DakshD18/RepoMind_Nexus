@@ -26,6 +26,7 @@ import { RepoMindLogo } from '../components/RepoMindLogo';
 export const LandingPage: React.FC = () => {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const hasGoogleOAuth = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
   const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
     if (!credentialResponse.credential) {
@@ -298,23 +299,49 @@ export const LandingPage: React.FC = () => {
 
             {/* Action buttons */}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', mb: 5 }}>
-              <Box
-                sx={{
-                  borderRadius: '10px',
-                  overflow: 'hidden',
-                  border: '1px solid rgba(255, 210, 31, 0.4)',
-                  boxShadow: '0 0 20px rgba(255, 210, 31, 0.18)',
-                }}
-              >
-                <GoogleLogin
-                  onSuccess={handleGoogleSuccess}
-                  onError={handleGoogleError}
-                  theme="filled_black"
-                  size="large"
-                  text="continue_with"
-                  shape="rectangular"
-                />
-              </Box>
+              {hasGoogleOAuth ? (
+                <Box
+                  sx={{
+                    borderRadius: '10px',
+                    overflow: 'hidden',
+                    border: '1px solid rgba(255, 210, 31, 0.4)',
+                    boxShadow: '0 0 20px rgba(255, 210, 31, 0.18)',
+                  }}
+                >
+                  <GoogleLogin
+                    onSuccess={handleGoogleSuccess}
+                    onError={handleGoogleError}
+                    theme="filled_black"
+                    size="large"
+                    text="continue_with"
+                    shape="rectangular"
+                  />
+                </Box>
+              ) : (
+                <Button
+                  variant="contained"
+                  onClick={() => navigate('/login')}
+                  startIcon={<BoltIcon sx={{ color: '#050505' }} />}
+                  sx={{
+                    height: 44,
+                    borderRadius: '10px',
+                    background: 'linear-gradient(135deg, #ffd21f 0%, #f59e0b 100%)',
+                    color: '#050507',
+                    textTransform: 'none',
+                    fontWeight: 800,
+                    fontSize: '0.9rem',
+                    px: 3,
+                    boxShadow: '0 4px 18px rgba(255, 210, 31, 0.35)',
+                    '&:hover': {
+                      background: 'linear-gradient(135deg, #ffe033 0%, #fbbf24 100%)',
+                      boxShadow: '0 6px 24px rgba(255, 210, 31, 0.5)',
+                      transform: 'translateY(-1px)',
+                    },
+                  }}
+                >
+                  Start Exploring RepoMind
+                </Button>
+              )}
               <Button
                 variant="outlined"
                 onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}

@@ -9,6 +9,7 @@ import ImpactAnalysis from '../pages/ImpactAnalysis';
 import HealthDashboard from '../pages/HealthDashboard';
 import ProductivityDashboard from '../pages/ProductivityDashboard';
 import ArchitectureExplorer from '../pages/ArchitectureExplorer';
+import { AgentInvestigation } from '../pages/AgentInvestigation';
 import { useAuth } from '../context/AuthContext';
 
 const AppRoutes = () => {
@@ -77,6 +78,16 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute>
             <ImpactAnalysis />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Phase 5 — Agentic Investigation */}
+      <Route
+        path="/repository/:id/investigate"
+        element={
+          <ProtectedRoute>
+            <AgentInvestigation />
           </ProtectedRoute>
         }
       />

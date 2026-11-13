@@ -6,8 +6,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import FlashOnIcon from '@mui/icons-material/FlashOn';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { RepoMindLogo } from '../components/RepoMindLogo';
-import { googleLogin, githubLogin, emailLogin, emailRegister } from '../services/api';
+import { googleLogin, githubLogin, emailLogin, emailRegister, demoLogin, socialDevLogin } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export const LoginPage: React.FC = () => {
@@ -65,6 +67,56 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const rawGoogleId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const hasGoogleOAuth = Boolean(
+    rawGoogleId &&
+    rawGoogleId !== 'your-google-client-id' &&
+    rawGoogleId !== 'your-google-client-id.apps.googleusercontent.com' &&
+    !rawGoogleId.includes('your-google-client-id')
+  );
+  const rawGitHubId = import.meta.env.VITE_GITHUB_CLIENT_ID;
+  const hasGitHubOAuth = Boolean(
+    rawGitHubId &&
+    rawGitHubId !== 'your-github-client-id' &&
+    !rawGitHubId.includes('your-github-client-id')
+  );
+
+  const handleDemoLogin = async () => {
+    setIsLoading(true);
+    const toastId = toast.loading('Connecting with Demo Account...');
+    try {
+      const response = await demoLogin();
+      login(response.tokens.access, response.tokens.refresh, response.user);
+      toast.success(`Welcome back, ${response.user.first_name || 'Developer'}!`, { id: toastId });
+      navigate('/dashboard');
+    } catch (error: any) {
+      const msg = error?.response?.data?.error || 'Demo login failed.';
+      toast.error(msg, { id: toastId });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSocialDevLogin = async (provider: 'google' | 'github') => {
+    setIsLoading(true);
+    const providerName = provider === 'google' ? 'Google' : 'GitHub';
+    const toastId = toast.loading(`Connecting with ${providerName} (Dev Mode)...`);
+    try {
+      const response = await socialDevLogin(provider);
+      login(response.tokens.access, response.tokens.refresh, response.user);
+      toast.success(
+        `Welcome back, ${response.user.first_name || 'Developer'} (${providerName} Dev Mode)!`,
+        { id: toastId }
+      );
+      navigate('/dashboard');
+    } catch (error: any) {
+      const msg = error?.response?.data?.error || `${providerName} authentication failed.`;
+      toast.error(msg, { id: toastId });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleGoogleError = () => {
     toast.error('Google login was cancelled or failed.');
   };
@@ -72,7 +124,7 @@ export const LoginPage: React.FC = () => {
   const handleGitHubRedirect = () => {
     const clientId = import.meta.env.VITE_GITHUB_CLIENT_ID || '';
     if (!clientId || clientId === 'your-github-client-id') {
-      toast.error('GitHub Client ID is not configured in environment variables.');
+      toast.error('GitHub OAuth is not configured in local environment. Use Email or 1-Click Demo Account.');
       return;
     }
     const redirectUri = window.location.origin + '/login';
@@ -224,56 +276,162 @@ export const LoginPage: React.FC = () => {
             </Typography>
           </Box>
 
+          {/* Quick Demo Access Banner */}
+          <Box
+            sx={{
+              p: 2,
+              mb: 3,
+              borderRadius: '12px',
+              background: 'rgba(255, 210, 31, 0.08)',
+              border: '1px solid rgba(255, 210, 31, 0.35)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.2,
+              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <FlashOnIcon sx={{ color: '#ffd21f', fontSize: '1.2rem' }} />
+              <Typography sx={{ fontSize: '0.825rem', fontWeight: 800, color: '#ffd21f' }}>
+                Instant Evaluation & Demo Access
+              </Typography>
+            </Box>
+            <Typography sx={{ fontSize: '0.75rem', color: '#94a3b8', lineHeight: 1.4 }}>
+              Instantly explore RepoMind Nexus with pre-seeded demo credentials without configuring OAuth.
+            </Typography>
+            <Button
+              fullWidth
+              variant="contained"
+              onClick={handleDemoLogin}
+              disabled={isLoading}
+              startIcon={<AutoAwesomeIcon sx={{ fontSize: '1rem !important' }} />}
+              sx={{
+                background: '#ffd21f',
+                color: '#050505',
+                fontWeight: 800,
+                fontSize: '0.825rem',
+                py: 0.9,
+                borderRadius: '8px',
+                textTransform: 'none',
+                boxShadow: '0 2px 10px rgba(255, 210, 31, 0.3)',
+                '&:hover': {
+                  background: '#ffe033',
+                  boxShadow: '0 4px 16px rgba(255, 210, 31, 0.45)',
+                },
+              }}
+            >
+              ⚡ Explore with 1-Click Demo Account
+            </Button>
+          </Box>
+
           {/* Social Logins Section */}
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 3 }}>
             {/* Google OAuth Button */}
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                width: '100%',
-                borderRadius: '10px',
-                overflow: 'hidden',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                boxShadow: '0 2px 10px rgba(0,0,0,0.5)',
-                '& > div': { width: '100% !important', display: 'flex', justifyContent: 'center' },
-              }}
-            >
-              <GoogleLogin
-                onSuccess={handleGoogleSuccess}
-                onError={handleGoogleError}
-                theme="filled_black"
-                size="large"
-                text="continue_with"
-                shape="rectangular"
-              />
-            </Box>
+            {hasGoogleOAuth ? (
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  width: '100%',
+                  borderRadius: '10px',
+                  overflow: 'hidden',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.5)',
+                  '& > div': { width: '100% !important', display: 'flex', justifyContent: 'center' },
+                }}
+              >
+                <GoogleLogin
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                  theme="filled_black"
+                  size="large"
+                  text="continue_with"
+                  shape="rectangular"
+                />
+              </Box>
+            ) : (
+              <Button
+                fullWidth
+                variant="outlined"
+                onClick={() => handleSocialDevLogin('google')}
+                disabled={isLoading}
+                sx={{
+                  height: 44,
+                  borderRadius: '10px',
+                  borderColor: 'rgba(255, 255, 255, 0.12)',
+                  color: '#ffffff',
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  fontSize: '0.875rem',
+                  background: 'rgba(20, 20, 28, 0.7)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 1.2,
+                  transition: 'all 0.18s ease',
+                  '&:hover': {
+                    background: 'rgba(28, 28, 40, 0.95)',
+                    borderColor: 'rgba(255, 210, 31, 0.45)',
+                    color: '#ffd21f',
+                  },
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24">
+                  <path
+                    fill="#EA4335"
+                    d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.9 7.3C.7 9.7 0 10.8 0 12.5s.7 2.8 1.9 5.2l3.7-2.9z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.4-6.4-5.2L1.9 17C3.7 20.7 7.5 24 12 24z"
+                  />
+                </svg>
+                Continue with Google{' '}
+                <span style={{ color: '#ffd21f', fontSize: '0.75rem', fontWeight: 700 }}>(Dev Mode)</span>
+              </Button>
+            )}
 
             {/* GitHub OAuth Button */}
             <Button
               fullWidth
               variant="outlined"
               startIcon={<GitHubIcon sx={{ color: '#ffffff' }} />}
-              onClick={handleGitHubRedirect}
+              onClick={hasGitHubOAuth ? handleGitHubRedirect : () => handleSocialDevLogin('github')}
+              disabled={isLoading}
               sx={{
                 height: 44,
                 borderRadius: '10px',
-                borderColor: 'rgba(255, 255, 255, 0.1)',
+                borderColor: 'rgba(255, 255, 255, 0.12)',
                 color: '#ffffff',
                 textTransform: 'none',
                 fontWeight: 600,
                 fontSize: '0.875rem',
-                background: 'rgba(20, 20, 28, 0.6)',
+                background: 'rgba(20, 20, 28, 0.7)',
                 transition: 'all 0.18s ease',
                 '&:hover': {
-                  background: 'rgba(28, 28, 38, 0.9)',
-                  borderColor: 'rgba(255, 210, 31, 0.4)',
+                  background: 'rgba(28, 28, 40, 0.95)',
+                  borderColor: 'rgba(255, 210, 31, 0.45)',
                   color: '#ffd21f',
                   '& .MuiButton-startIcon': { color: '#ffd21f' },
                 },
               }}
             >
-              Continue with GitHub
+              Continue with GitHub{' '}
+              {hasGitHubOAuth ? (
+                ''
+              ) : (
+                <span style={{ color: '#ffd21f', fontSize: '0.75rem', fontWeight: 700, marginLeft: 6 }}>
+                  (Dev Mode)
+                </span>
+              )}
             </Button>
           </Box>
 
@@ -374,9 +532,28 @@ export const LoginPage: React.FC = () => {
             </Box>
 
             <Box>
-              <Typography sx={{ fontSize: '0.78rem', color: '#94a3b8', mb: 0.8, fontWeight: 600 }}>
-                Password
-              </Typography>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.8 }}>
+                <Typography sx={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: 600 }}>
+                  Password
+                </Typography>
+                {!isSignUp && (
+                  <Typography
+                    onClick={() => {
+                      setEmail('demo@repomind.io');
+                      setPassword('RepoMind2026!');
+                    }}
+                    sx={{
+                      fontSize: '0.72rem',
+                      color: '#ffd21f',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      '&:hover': { textDecoration: 'underline' },
+                    }}
+                  >
+                    Use demo credentials
+                  </Typography>
+                )}
+              </Box>
               <TextField
                 fullWidth
                 value={password}

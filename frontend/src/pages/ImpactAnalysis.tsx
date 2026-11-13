@@ -173,6 +173,11 @@ export const ImpactAnalysis: React.FC = () => {
   const [analyzing, setAnalyzing] = useState<boolean>(false);
   const [impactResult, setImpactResult] = useState<ImpactAnalysisResponse | null>(null);
 
+  // Analysis mode: 'single' | 'multi' | 'symbol'
+  const [analysisMode, setAnalysisMode] = useState<'single' | 'multi' | 'symbol'>('single');
+  const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
+  const [targetSymbol, setTargetSymbol] = useState<string>('');
+
   // File navigation history & in-memory cache for instant return
   const [initialRootFile, setInitialRootFile] = useState<string>('');
   const [historyStack, setHistoryStack] = useState<string[]>([]);
@@ -246,7 +251,17 @@ export const ImpactAnalysis: React.FC = () => {
     isDrillDown = false
   ) => {
     const target = filePathToAnalyze || selectedFile;
-    if (!id || !target) {
+    if (!id) return;
+
+    if (analysisMode === 'multi' && selectedFiles.length === 0 && !target) {
+      toast.error('Please choose at least one file to analyze.');
+      return;
+    }
+    if (analysisMode === 'symbol' && !target) {
+      toast.error('Please choose a file and symbol name.');
+      return;
+    }
+    if (analysisMode === 'single' && !target) {
       toast.error('Please choose or enter a file to analyze.');
       return;
     }
@@ -255,29 +270,106 @@ export const ImpactAnalysis: React.FC = () => {
       analysisCacheRef.current.clear();
     }
 
-    setSelectedFile(target);
+    if (target) setSelectedFile(target);
 
     // Update history stack
-    if (isDrillDown) {
+    if (isDrillDown && target) {
       setHistoryStack((prev) => (prev[prev.length - 1] === target ? prev : [...prev, target]));
-    } else {
-      if (!isDrillDown) {
-        setInitialRootFile(target);
-        setHistoryStack([target]);
-      }
+    } else if (target) {
+      setInitialRootFile(target);
+      setHistoryStack([target]);
     }
 
-    // Check cache for instant retrieval without reloading
-    if (!forceRebuild && analysisCacheRef.current.has(target)) {
+    // Check cache for instant retrieval without reloading (single mode only)
+    if (analysisMode === 'single' && target && !forceRebuild && analysisCacheRef.current.has(target)) {
       setImpactResult(analysisCacheRef.current.get(target)!);
       return;
     }
 
     setAnalyzing(true);
     try {
-      const result = await analyzeImpact(id, target, forceRebuild);
-      analysisCacheRef.current.set(target, result);
-      setImpactResult(result);
+      let result: any;
+      if (analysisMode === 'multi') {
+        const targets = selectedFiles.length > 0 ? selectedFiles : [target];
+        result = await analyzeImpact(id, targets, forceRebuild);
+      } else if (analysisMode === 'symbol') {
+        result = await analyzeImpact(id, target, forceRebuild, targetSymbol.trim() || undefined);
+      } else {
+        result = await analyzeImpact(id, target, forceRebuild);
+      }
+
+      let normalizedResult: ImpactAnalysisResponse = { ...result } as ImpactAnalysisResponse;
+
+      // Handle multi-file response structure
+      if (result.target_files && !result.direct_dependents) {
+        const directList = (result.affected_files || [])
+          .filter((f: any) => f.min_depth === 1)
+          .map((f: any) => ({
+            file_path: f.file_path,
+            relationship_type: 'import',
+            line_number: 1,
+            imported_symbols: f.affected_by || [],
+          }));
+        const transList = (result.affected_files || [])
+          .filter((f: any) => f.min_depth > 1)
+          .map((f: any) => ({
+            file_path: f.file_path,
+            depth: f.min_depth,
+            via: f.affected_by?.[0] || '',
+            dependency_path: [],
+          }));
+        normalizedResult = {
+          ...normalizedResult,
+          target_file: result.target_files.join(', '),
+          target_metadata: {
+            language: 'Multiple Files',
+            line_count: 0,
+            defined_symbols: result.target_files,
+          },
+          direct_dependents: directList,
+          transitive_dependents: transList,
+          dependency_paths: [],
+          cycles_detected: [],
+          dependency_tree: { file_path: 'Multiple Targets', depth: 0, children: [] },
+          limitations: [],
+        };
+      }
+
+      // Handle symbol-level response structure
+      if (result.target_symbol && !result.direct_dependents) {
+        const directList = (result.direct_callers || []).map((c: any) => ({
+          file_path: c.caller_file,
+          relationship_type: 'call',
+          line_number: c.call_site_line,
+          imported_symbols: [c.caller_scope],
+        }));
+        const transList = (result.transitive_callers || []).map((c: any) => ({
+          file_path: c.caller_file,
+          depth: c.depth || 2,
+          via: c.via || c.caller_scope,
+          dependency_path: [],
+        }));
+        normalizedResult = {
+          ...normalizedResult,
+          target_metadata: {
+            language: result.target_definition?.symbol_type || 'symbol',
+            line_count:
+              (result.target_definition?.end_line || 0) - (result.target_definition?.start_line || 0) + 1,
+            defined_symbols: [result.target_symbol],
+          },
+          direct_dependents: directList,
+          transitive_dependents: transList,
+          dependency_paths: [],
+          cycles_detected: [],
+          dependency_tree: { file_path: result.target_file, depth: 0, children: [] },
+          limitations: [],
+        };
+      }
+
+      if (target && analysisMode === 'single') {
+        analysisCacheRef.current.set(target, normalizedResult);
+      }
+      setImpactResult(normalizedResult);
       if (forceRebuild) {
         toast.success('Dependency graph rebuilt and analyzed!');
       }
@@ -567,6 +659,58 @@ export const ImpactAnalysis: React.FC = () => {
               boxShadow: '0 8px 30px rgba(0, 0, 0, 0.45)',
             }}
           >
+            {/* Mode Selector Tabs */}
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                mb: 2.5,
+                pb: 1.8,
+                borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                flexWrap: 'wrap',
+              }}
+            >
+              <Typography sx={{ fontSize: '0.725rem', color: '#64748b', fontWeight: 800, mr: 1, letterSpacing: '0.05em' }}>
+                ANALYSIS SCOPE:
+              </Typography>
+              {[
+                { key: 'single', label: 'Single File', icon: <InsertDriveFileOutlinedIcon sx={{ fontSize: 14 }} /> },
+                { key: 'multi', label: 'Multi-File Blast Radius', icon: <LayersIcon sx={{ fontSize: 14 }} /> },
+                { key: 'symbol', label: 'Symbol-Level Call Sites', icon: <CodeIcon sx={{ fontSize: 14 }} /> },
+              ].map((m) => {
+                const isActive = analysisMode === m.key;
+                return (
+                  <Box
+                    key={m.key}
+                    onClick={() => setAnalysisMode(m.key as any)}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 0.7,
+                      px: 1.5,
+                      py: 0.5,
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      background: isActive ? 'rgba(255, 210, 31, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                      border: isActive ? '1px solid #ffd21f' : '1px solid rgba(255, 255, 255, 0.08)',
+                      color: isActive ? '#ffd21f' : '#94a3b8',
+                      fontSize: '0.78rem',
+                      fontWeight: isActive ? 800 : 500,
+                      transition: 'all 0.15s ease',
+                      '&:hover': {
+                        color: '#ffffff',
+                        background: 'rgba(255, 255, 255, 0.06)',
+                      },
+                    }}
+                  >
+                    {m.icon}
+                    {m.label}
+                  </Box>
+                );
+              })}
+            </Box>
+
             {/* Top row: Label + Autocomplete Input + Analyze Button */}
             <Box
               sx={{
@@ -585,84 +729,204 @@ export const ImpactAnalysis: React.FC = () => {
                   flexShrink: 0,
                 }}
               >
-                Select a file to analyze
+                {analysisMode === 'multi'
+                  ? 'Select files to evaluate'
+                  : analysisMode === 'symbol'
+                  ? 'Select file & symbol'
+                  : 'Select a file to analyze'}
               </Typography>
 
-              {/* Autocomplete Input styled as the rounded search box */}
-              <Box sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 300 } }}>
-                <Autocomplete
-                  freeSolo
-                  options={filesData?.files || []}
-                  value={selectedFile}
-                  onChange={(_, newValue) => {
-                    if (newValue) {
-                      setSelectedFile(newValue);
-                    }
-                  }}
-                  onInputChange={(_, newInputValue) => {
-                    setSelectedFile(newInputValue);
-                  }}
-                  loading={loadingFiles}
-                  renderInput={(params) => {
-                    const inputProps = (params as any).InputProps || {};
-                    return (
-                      <TextField
-                        {...params}
-                        placeholder="e.g. shop/models.py"
-                        variant="outlined"
-                        fullWidth
-                        sx={{
-                          '& .MuiOutlinedInput-root': {
-                            height: 44,
-                            backgroundColor: '#0c0d12',
-                            borderRadius: '10px',
-                            color: '#ffffff',
-                            fontFamily: 'monospace',
-                            fontSize: '0.875rem',
-                            paddingLeft: '12px !important',
-                            '& fieldset': {
-                              borderColor: 'rgba(255, 255, 255, 0.12)',
+              {/* Mode-Specific Inputs */}
+              {analysisMode === 'multi' ? (
+                <Box sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 300 } }}>
+                  <Autocomplete
+                    multiple
+                    options={filesData?.files || []}
+                    value={selectedFiles}
+                    onChange={(_, newValue) => setSelectedFiles(newValue)}
+                    loading={loadingFiles}
+                    renderInput={(params) => {
+                      const inputProps = (params as any).InputProps || {};
+                      return (
+                        <TextField
+                          {...params}
+                          placeholder={selectedFiles.length === 0 ? 'Select multiple files to analyze joint impact...' : ''}
+                          variant="outlined"
+                          fullWidth
+                          sx={{
+                            '& .MuiOutlinedInput-root': {
+                              minHeight: 44,
+                              backgroundColor: '#0c0d12',
+                              borderRadius: '10px',
+                              color: '#ffffff',
+                              fontFamily: 'monospace',
+                              fontSize: '0.875rem',
+                              paddingLeft: '12px !important',
+                              '& fieldset': {
+                                borderColor: 'rgba(255, 255, 255, 0.12)',
+                              },
+                              '&:hover fieldset': {
+                                borderColor: 'rgba(255, 210, 31, 0.45)',
+                              },
+                              '&.Mui-focused fieldset': {
+                                borderColor: '#ffd21f',
+                              },
                             },
-                            '&:hover fieldset': {
-                              borderColor: 'rgba(255, 210, 31, 0.45)',
+                          }}
+                          slotProps={{
+                            input: {
+                              ...inputProps,
+                              startAdornment: (
+                                <>
+                                  <LayersIcon sx={{ color: '#ffd21f', fontSize: '1.2rem', mr: 1, flexShrink: 0 }} />
+                                  {inputProps.startAdornment}
+                                </>
+                              ),
                             },
-                            '&.Mui-focused fieldset': {
-                              borderColor: '#ffd21f',
+                          }}
+                        />
+                      );
+                    }}
+                  />
+                </Box>
+              ) : analysisMode === 'symbol' ? (
+                <Box sx={{ display: 'flex', gap: 1.5, flex: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
+                  <Box sx={{ flex: 1, minWidth: 220 }}>
+                    <Autocomplete
+                      freeSolo
+                      options={filesData?.files || []}
+                      value={selectedFile}
+                      onChange={(_, newValue) => {
+                        if (newValue) setSelectedFile(newValue);
+                      }}
+                      onInputChange={(_, newInputValue) => setSelectedFile(newInputValue)}
+                      loading={loadingFiles}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          placeholder="Target file, e.g. shop/models.py"
+                          variant="outlined"
+                          fullWidth
+                          sx={{
+                            '& .MuiOutlinedInput-root': {
+                              height: 44,
+                              backgroundColor: '#0c0d12',
+                              borderRadius: '10px',
+                              color: '#ffffff',
+                              fontFamily: 'monospace',
+                              fontSize: '0.85rem',
+                              '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.12)' },
+                              '&:hover fieldset': { borderColor: 'rgba(255, 210, 31, 0.45)' },
+                              '&.Mui-focused fieldset': { borderColor: '#ffd21f' },
                             },
-                          },
-                        }}
-                        slotProps={{
-                          input: {
-                            ...inputProps,
-                            startAdornment: (
-                              <InsertDriveFileOutlinedIcon
-                                sx={{ color: '#94a3b8', fontSize: '1.2rem', mr: 1, flexShrink: 0 }}
-                              />
-                            ),
-                            endAdornment: selectedFile ? (
-                              <IconButton
-                                size="small"
-                                onClick={() => setSelectedFile('')}
-                                sx={{ color: '#64748b', '&:hover': { color: '#ffffff' }, p: 0.5 }}
-                              >
-                                <CloseIcon sx={{ fontSize: '1rem' }} />
-                              </IconButton>
-                            ) : (
-                              inputProps.endAdornment
-                            ),
-                          },
-                        }}
-                      />
-                    );
-                  }}
-                />
-              </Box>
+                          }}
+                        />
+                      )}
+                    />
+                  </Box>
+                  <TextField
+                    placeholder="Symbol, e.g. verify_token"
+                    value={targetSymbol}
+                    onChange={(e) => setTargetSymbol(e.target.value)}
+                    sx={{
+                      width: { xs: '100%', sm: 260 },
+                      flexShrink: 0,
+                      '& .MuiOutlinedInput-root': {
+                        height: 44,
+                        backgroundColor: '#0c0d12',
+                        borderRadius: '10px',
+                        color: '#ffd21f',
+                        fontFamily: 'monospace',
+                        fontSize: '0.85rem',
+                        fontWeight: 700,
+                        '& fieldset': { borderColor: 'rgba(255, 210, 31, 0.3)' },
+                        '&:hover fieldset': { borderColor: '#ffd21f' },
+                        '&.Mui-focused fieldset': { borderColor: '#ffd21f' },
+                      },
+                    }}
+                  />
+                </Box>
+              ) : (
+                <Box sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 300 } }}>
+                  <Autocomplete
+                    freeSolo
+                    options={filesData?.files || []}
+                    value={selectedFile}
+                    onChange={(_, newValue) => {
+                      if (newValue) {
+                        setSelectedFile(newValue);
+                      }
+                    }}
+                    onInputChange={(_, newInputValue) => {
+                      setSelectedFile(newInputValue);
+                    }}
+                    loading={loadingFiles}
+                    renderInput={(params) => {
+                      const inputProps = (params as any).InputProps || {};
+                      return (
+                        <TextField
+                          {...params}
+                          placeholder="e.g. shop/models.py"
+                          variant="outlined"
+                          fullWidth
+                          sx={{
+                            '& .MuiOutlinedInput-root': {
+                              height: 44,
+                              backgroundColor: '#0c0d12',
+                              borderRadius: '10px',
+                              color: '#ffffff',
+                              fontFamily: 'monospace',
+                              fontSize: '0.875rem',
+                              paddingLeft: '12px !important',
+                              '& fieldset': {
+                                borderColor: 'rgba(255, 255, 255, 0.12)',
+                              },
+                              '&:hover fieldset': {
+                                borderColor: 'rgba(255, 210, 31, 0.45)',
+                              },
+                              '&.Mui-focused fieldset': {
+                                borderColor: '#ffd21f',
+                              },
+                            },
+                          }}
+                          slotProps={{
+                            input: {
+                              ...inputProps,
+                              startAdornment: (
+                                <InsertDriveFileOutlinedIcon
+                                  sx={{ color: '#94a3b8', fontSize: '1.2rem', mr: 1, flexShrink: 0 }}
+                                />
+                              ),
+                              endAdornment: selectedFile ? (
+                                <IconButton
+                                  size="small"
+                                  onClick={() => setSelectedFile('')}
+                                  sx={{ color: '#64748b', '&:hover': { color: '#ffffff' }, p: 0.5 }}
+                                >
+                                  <CloseIcon sx={{ fontSize: '1rem' }} />
+                                </IconButton>
+                              ) : (
+                                inputProps.endAdornment
+                              ),
+                            },
+                          }}
+                        />
+                      );
+                    }}
+                  />
+                </Box>
+              )}
 
               {/* Solid Yellow Analyze Impact Button */}
               <Button
                 variant="contained"
                 onClick={() => handleAnalyze()}
-                disabled={analyzing || !selectedFile}
+                disabled={
+                  analyzing ||
+                  (analysisMode === 'multi' && selectedFiles.length === 0 && !selectedFile) ||
+                  (analysisMode === 'symbol' && (!selectedFile || !targetSymbol.trim())) ||
+                  (analysisMode === 'single' && !selectedFile)
+                }
                 startIcon={analyzing ? <CircularProgress size={18} color="inherit" /> : <FlashOnIcon />}
                 sx={{
                   height: 44,
@@ -686,7 +950,13 @@ export const ImpactAnalysis: React.FC = () => {
                   },
                 }}
               >
-                {analyzing ? 'Analyzing Impact...' : 'Analyze Impact'}
+                {analyzing
+                  ? 'Analyzing...'
+                  : analysisMode === 'multi'
+                  ? `Analyze Multi-File (${selectedFiles.length || 1})`
+                  : analysisMode === 'symbol'
+                  ? 'Analyze Symbol Callers'
+                  : 'Analyze Impact'}
               </Button>
             </Box>
 
@@ -810,21 +1080,24 @@ export const ImpactAnalysis: React.FC = () => {
                   boxShadow: '0 8px 30px rgba(0, 0, 0, 0.45)',
                 }}
               >
+                {/* ─── Top Row: File Overview & Primary Action ───────── */}
                 <Box
                   sx={{
                     display: 'flex',
-                    alignItems: 'center',
+                    alignItems: { xs: 'flex-start', sm: 'center' },
                     justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 3,
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    gap: 2,
+                    pb: 2.5,
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
                   }}
                 >
-                  {/* Left: Target File Badge & Role Summary */}
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: { xs: '1 1 100%', md: '1 1 320px' } }}>
+                  {/* Left: Icon + File Path + Metadata */}
+                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, minWidth: 0, flex: 1 }}>
                     <Box
                       sx={{
-                        width: 52,
-                        height: 52,
+                        width: 48,
+                        height: 48,
                         borderRadius: '12px',
                         background: 'rgba(255, 210, 31, 0.12)',
                         border: '1px solid rgba(255, 210, 31, 0.28)',
@@ -833,11 +1106,13 @@ export const ImpactAnalysis: React.FC = () => {
                         justifyContent: 'center',
                         color: '#ffd21f',
                         flexShrink: 0,
+                        mt: 0.3,
                       }}
                     >
-                      <InsertDriveFileIcon sx={{ fontSize: '1.8rem' }} />
+                      <InsertDriveFileIcon sx={{ fontSize: '1.6rem' }} />
                     </Box>
-                    <Box sx={{ minWidth: 0 }}>
+
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
                       {/* History breadcrumb & return to original pill */}
                       {historyStack.length > 1 && (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.8, flexWrap: 'wrap' }}>
@@ -895,31 +1170,57 @@ export const ImpactAnalysis: React.FC = () => {
                         </Box>
                       )}
 
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      {/* File Path & Action Icons */}
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                         <Typography
                           sx={{
                             fontFamily: 'monospace',
-                            fontSize: '1.1rem',
+                            fontSize: { xs: '1rem', sm: '1.15rem' },
                             fontWeight: 800,
                             color: '#ffffff',
-                            wordBreak: 'break-all',
+                            wordBreak: 'break-word',
+                            letterSpacing: '-0.3px',
                           }}
                         >
                           {impactResult.target_file}
                         </Typography>
+
+                        {(impactResult as any).target_symbol && (
+                          <Box
+                            sx={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 0.5,
+                              px: 1,
+                              py: 0.2,
+                              borderRadius: '6px',
+                              backgroundColor: 'rgba(255, 210, 31, 0.12)',
+                              border: '1px solid rgba(255, 210, 31, 0.35)',
+                              color: '#ffd21f',
+                              fontFamily: 'monospace',
+                              fontSize: '0.82rem',
+                              fontWeight: 700,
+                            }}
+                          >
+                            <CodeIcon sx={{ fontSize: '0.85rem' }} />
+                            {(impactResult as any).target_symbol}
+                          </Box>
+                        )}
+
                         <Tooltip title={copiedFile === impactResult.target_file ? 'Copied' : 'Copy Path'}>
                           <IconButton
                             size="small"
                             onClick={(e) => handleCopyPath(impactResult.target_file, e)}
-                            sx={{ color: '#64748b', '&:hover': { color: '#ffd21f' }, p: 0.3 }}
+                            sx={{ color: '#64748b', '&:hover': { color: '#ffd21f' }, p: 0.4 }}
                           >
                             {copiedFile === impactResult.target_file ? (
-                              <CheckIcon sx={{ fontSize: '0.9rem', color: '#ffd21f' }} />
+                              <CheckIcon sx={{ fontSize: '0.95rem', color: '#ffd21f' }} />
                             ) : (
-                              <ContentCopyIcon sx={{ fontSize: '0.9rem' }} />
+                              <ContentCopyIcon sx={{ fontSize: '0.95rem' }} />
                             )}
                           </IconButton>
                         </Tooltip>
+
                         {repo?.url && (
                           <Tooltip title="View on GitHub">
                             <IconButton
@@ -928,48 +1229,93 @@ export const ImpactAnalysis: React.FC = () => {
                                 const ghUrl = getGitHubFileUrl(repo.url, repo.default_branch, impactResult.target_file);
                                 if (ghUrl) window.open(ghUrl, '_blank', 'noopener,noreferrer');
                               }}
-                              sx={{ color: '#64748b', '&:hover': { color: '#ffffff' }, p: 0.3 }}
+                              sx={{ color: '#64748b', '&:hover': { color: '#ffffff' }, p: 0.4 }}
                             >
-                              <GitHubIcon sx={{ fontSize: '0.9rem' }} />
+                              <GitHubIcon sx={{ fontSize: '0.95rem' }} />
                             </IconButton>
                           </Tooltip>
                         )}
                       </Box>
-                      <Typography sx={{ fontSize: '0.8rem', color: '#94a3b8', mt: 0.3 }}>
-                        {impactResult.target_metadata.language
-                          ? impactResult.target_metadata.language.charAt(0).toUpperCase() +
-                            impactResult.target_metadata.language.slice(1)
-                          : 'Code'}{' '}
-                        • {impactResult.target_metadata.line_count} lines •{' '}
-                        {impactResult.target_metadata.defined_symbols.length} symbols
-                      </Typography>
-                      <Typography sx={{ fontSize: '0.8rem', color: '#64748b', mt: 0.2 }}>
-                        {getTargetFileRole(
-                          impactResult.target_file,
-                          impactResult.target_metadata.language,
-                          impactResult.target_metadata.defined_symbols.length
-                        )}
-                      </Typography>
+
+                      {/* Subtitle: Language • Lines • Symbols • Role Description */}
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5, flexWrap: 'wrap' }}>
+                        <Typography sx={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                          {impactResult.target_metadata?.language
+                            ? impactResult.target_metadata.language.charAt(0).toUpperCase() +
+                              impactResult.target_metadata.language.slice(1)
+                            : 'Code'}{' '}
+                          • {impactResult.target_metadata?.line_count || 0} lines •{' '}
+                          {impactResult.target_metadata?.defined_symbols?.length || 0} symbols
+                        </Typography>
+                        <Typography sx={{ fontSize: '0.8rem', color: '#64748b' }}>
+                          • {getTargetFileRole(
+                            impactResult.target_file,
+                            impactResult.target_metadata?.language || '',
+                            impactResult.target_metadata?.defined_symbols?.length || 0
+                          )}
+                        </Typography>
+                      </Box>
                     </Box>
                   </Box>
 
-                  {/* Vertical Divider */}
-                  <Divider
-                    orientation="vertical"
-                    flexItem
-                    sx={{
-                      borderColor: 'rgba(255, 255, 255, 0.08)',
-                      display: { xs: 'none', lg: 'block' },
+                  {/* Right Action: Deep Agent Investigation Button */}
+                  <Button
+                    variant="contained"
+                    size="small"
+                    onClick={() => {
+                      const isSymbol = (impactResult as any).target_symbol;
+                      const param = isSymbol
+                        ? `file=${encodeURIComponent(impactResult.target_file)}&symbol=${encodeURIComponent(
+                            isSymbol
+                          )}`
+                        : `file=${encodeURIComponent(impactResult.target_file)}`;
+                      navigate(`/repository/${id}/investigate?${param}&autorun=true`);
                     }}
-                  />
+                    startIcon={<FlashOnIcon sx={{ color: '#050505', fontSize: '1rem !important' }} />}
+                    sx={{
+                      background: '#ffd21f',
+                      color: '#050505',
+                      borderRadius: '10px',
+                      textTransform: 'none',
+                      fontWeight: 800,
+                      fontSize: '0.82rem',
+                      height: 38,
+                      px: 2,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      boxShadow: '0 4px 14px rgba(255, 210, 31, 0.3)',
+                      transition: 'all 0.18s ease',
+                      '&:hover': {
+                        background: '#ffe033',
+                        transform: 'translateY(-1px)',
+                        boxShadow: '0 6px 20px rgba(255, 210, 31, 0.45)',
+                      },
+                    }}
+                  >
+                    Investigate with Agent
+                  </Button>
+                </Box>
 
-                  {/* Impact Risk Card Box */}
+                {/* ─── Bottom Row: 4 Responsive Metrics Cards ───────── */}
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: '1fr',
+                      sm: 'repeat(2, 1fr)',
+                      md: 'repeat(4, 1fr)',
+                    },
+                    gap: 2,
+                    pt: 2.5,
+                  }}
+                >
+                  {/* 1. Impact Risk Card Box */}
                   <Box
                     onClick={() => setDetailsOpen(true)}
                     sx={{
                       cursor: 'pointer',
                       borderRadius: '12px',
-                      p: '12px 18px',
+                      p: '14px 18px',
                       background:
                         impactResult.risk_assessment.level === 'HIGH'
                           ? 'rgba(239, 68, 68, 0.08)'
@@ -985,7 +1331,6 @@ export const ImpactAnalysis: React.FC = () => {
                       display: 'flex',
                       alignItems: 'center',
                       gap: 1.5,
-                      minWidth: 165,
                       transition: 'all 0.18s ease',
                       '&:hover': {
                         transform: 'translateY(-1px)',
@@ -994,12 +1339,12 @@ export const ImpactAnalysis: React.FC = () => {
                     }}
                   >
                     {impactResult.risk_assessment.level === 'LOW' ? (
-                      <CheckCircleIcon sx={{ color: '#4ade80', fontSize: '1.75rem' }} />
+                      <CheckCircleIcon sx={{ color: '#4ade80', fontSize: '1.9rem' }} />
                     ) : (
                       <WarningAmberIcon
                         sx={{
                           color: impactResult.risk_assessment.level === 'HIGH' ? '#f87171' : '#fbbf24',
-                          fontSize: '1.75rem',
+                          fontSize: '1.9rem',
                         }}
                       />
                     )}
@@ -1022,7 +1367,7 @@ export const ImpactAnalysis: React.FC = () => {
                       </Typography>
                       <Typography
                         sx={{
-                          fontSize: '1.05rem',
+                          fontSize: '1.1rem',
                           fontWeight: 800,
                           color:
                             impactResult.risk_assessment.level === 'HIGH'
@@ -1043,20 +1388,20 @@ export const ImpactAnalysis: React.FC = () => {
                     </Box>
                   </Box>
 
-                  {/* Vertical Divider */}
-                  <Divider
-                    orientation="vertical"
-                    flexItem
+                  {/* 2. Metric: Direct Dependents */}
+                  <Box
                     sx={{
-                      borderColor: 'rgba(255, 255, 255, 0.08)',
-                      display: { xs: 'none', lg: 'block' },
+                      borderRadius: '12px',
+                      p: '14px 18px',
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.5,
                     }}
-                  />
-
-                  {/* Metric: Direct Dependents */}
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 130 }}>
+                  >
                     <Box sx={{ color: '#38bdf8', display: 'flex' }}>
-                      <CodeIcon sx={{ fontSize: '1.75rem' }} />
+                      <CodeIcon sx={{ fontSize: '1.9rem' }} />
                     </Box>
                     <Box>
                       <Typography sx={{ fontSize: '1.5rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
@@ -1068,20 +1413,20 @@ export const ImpactAnalysis: React.FC = () => {
                     </Box>
                   </Box>
 
-                  {/* Vertical Divider */}
-                  <Divider
-                    orientation="vertical"
-                    flexItem
+                  {/* 3. Metric: Transitive Dependents */}
+                  <Box
                     sx={{
-                      borderColor: 'rgba(255, 255, 255, 0.08)',
-                      display: { xs: 'none', lg: 'block' },
+                      borderRadius: '12px',
+                      p: '14px 18px',
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.5,
                     }}
-                  />
-
-                  {/* Metric: Transitive Dependents */}
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 140 }}>
+                  >
                     <Box sx={{ color: '#fbbf24', display: 'flex' }}>
-                      <LayersIcon sx={{ fontSize: '1.75rem' }} />
+                      <LayersIcon sx={{ fontSize: '1.9rem' }} />
                     </Box>
                     <Box>
                       <Typography sx={{ fontSize: '1.5rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
@@ -1093,20 +1438,20 @@ export const ImpactAnalysis: React.FC = () => {
                     </Box>
                   </Box>
 
-                  {/* Vertical Divider */}
-                  <Divider
-                    orientation="vertical"
-                    flexItem
+                  {/* 4. Metric: Max Depth */}
+                  <Box
                     sx={{
-                      borderColor: 'rgba(255, 255, 255, 0.08)',
-                      display: { xs: 'none', lg: 'block' },
+                      borderRadius: '12px',
+                      p: '14px 18px',
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.5,
                     }}
-                  />
-
-                  {/* Metric: Max Depth */}
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 100 }}>
+                  >
                     <Box sx={{ color: '#ffd21f', display: 'flex' }}>
-                      <AccountTreeIcon sx={{ fontSize: '1.75rem' }} />
+                      <AccountTreeIcon sx={{ fontSize: '1.9rem' }} />
                     </Box>
                     <Box>
                       <Typography sx={{ fontSize: '1.5rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.1 }}>
@@ -1904,7 +2249,7 @@ export const ImpactAnalysis: React.FC = () => {
                               </Box>
                             </Box>
 
-                            {/* Right: Risk Level Badge (High / Medium / Low) */}
+                            {/* Right: Risk Level Badge (High / Medium / Low) + Agent Investigate Button */}
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
                               <Chip
                                 label={item.risk}
@@ -1935,6 +2280,35 @@ export const ImpactAnalysis: React.FC = () => {
                                   px: 0.5,
                                 }}
                               />
+
+                              <Tooltip title="Investigate with Autonomous Agent">
+                                <IconButton
+                                  size="small"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate(
+                                      `/repository/${id}/investigate?file=${encodeURIComponent(
+                                        item.file_path
+                                      )}&query=${encodeURIComponent(
+                                        `Investigate the blast radius and dependency propagation from '${impactResult.target_file}' to '${item.file_path}'.`
+                                      )}&autorun=true`
+                                    );
+                                  }}
+                                  sx={{
+                                    color: '#ffd21f',
+                                    p: 0.4,
+                                    borderRadius: '6px',
+                                    border: '1px solid rgba(255, 210, 31, 0.25)',
+                                    background: 'rgba(255, 210, 31, 0.08)',
+                                    '&:hover': {
+                                      background: 'rgba(255, 210, 31, 0.2)',
+                                      borderColor: '#ffd21f',
+                                    },
+                                  }}
+                                >
+                                  <FlashOnIcon sx={{ fontSize: '0.95rem' }} />
+                                </IconButton>
+                              </Tooltip>
                             </Box>
                           </Box>
                         ))

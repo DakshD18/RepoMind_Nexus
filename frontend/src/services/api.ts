@@ -27,6 +27,9 @@ import type {
   ArchitectureModuleGraphResponse,
   ArchitectureNodeDetail,
   ArchitectureFindingsResponse,
+  AgentInvestigationResponse,
+  MultiFileImpactResponse,
+  SymbolImpactResponse,
 } from '../types';
 
 const api = axios.create({
@@ -95,6 +98,8 @@ api.interceptors.response.use(
     const isAuthEndpoint =
       requestUrl.includes('/auth/login/') ||
       requestUrl.includes('/auth/register/') ||
+      requestUrl.includes('/auth/demo/') ||
+      requestUrl.includes('/auth/social-dev/') ||
       requestUrl.includes('/auth/google/') ||
       requestUrl.includes('/auth/github/') ||
       requestUrl.includes('/auth/refresh/');
@@ -173,6 +178,12 @@ export const emailRegister = (
 ): Promise<AuthResponse> =>
   api.post('/auth/register/', { email, password, first_name: firstName, last_name: lastName }).then((res) => res.data);
 
+export const demoLogin = (): Promise<AuthResponse> =>
+  api.post('/auth/demo/').then((res) => res.data);
+
+export const socialDevLogin = (provider: 'google' | 'github'): Promise<AuthResponse> =>
+  api.post('/auth/social-dev/', { provider }).then((res) => res.data);
+
 export const getCurrentUser = () =>
   api.get('/auth/me/').then((res) => res.data);
 
@@ -204,8 +215,44 @@ export const sendChatMessage = (
   message: string,
   sessionId?: number | null,
   debug = false,
+  agentMode = false,
+  maxIterations = 8,
 ): Promise<ChatResponse> =>
-  api.post(`/repositories/${repoId}/chat/`, { message, session_id: sessionId ?? null, debug }).then((res) => res.data);
+  api
+    .post(`/repositories/${repoId}/chat/`, {
+      message,
+      session_id: sessionId ?? null,
+      debug,
+      agent_mode: agentMode,
+      max_iterations: maxIterations,
+    })
+    .then((res) => res.data);
+
+export const investigateRepository = (
+  repoId: number | string,
+  payloadOrQuery:
+    | string
+    | {
+        query: string;
+        session_id?: number | null;
+        max_iterations?: number;
+        include_trace?: boolean;
+      },
+  sessionId?: number | null,
+  maxIterations?: number,
+  includeTrace?: boolean
+): Promise<AgentInvestigationResponse> => {
+  const payload =
+    typeof payloadOrQuery === 'string'
+      ? {
+          query: payloadOrQuery,
+          session_id: sessionId ?? null,
+          max_iterations: maxIterations ?? 8,
+          include_trace: includeTrace ?? true,
+        }
+      : payloadOrQuery;
+  return api.post(`/repositories/${repoId}/investigate/`, payload).then((res) => res.data);
+};
 
 export const getChatSessions = (repoId: number): Promise<ChatSession[]> =>
   api.get(`/repositories/${repoId}/sessions/`).then((res) => res.data);
@@ -226,15 +273,21 @@ export const getImpactFiles = (repoId: number | string): Promise<ImpactFilesResp
 
 export const analyzeImpact = (
   repoId: number | string,
-  filePath: string,
-  forceRebuild: boolean = false
-): Promise<ImpactAnalysisResponse> =>
-  api
-    .post(`/repositories/${repoId}/impact/`, {
-      file_path: filePath,
-      force_rebuild: forceRebuild,
-    })
-    .then((res) => res.data);
+  filePathOrPaths: string | string[],
+  forceRebuild: boolean = false,
+  symbolName?: string,
+): Promise<ImpactAnalysisResponse & Partial<MultiFileImpactResponse> & Partial<SymbolImpactResponse>> => {
+  const payload: Record<string, any> = { force_rebuild: forceRebuild };
+  if (Array.isArray(filePathOrPaths)) {
+    payload.file_paths = filePathOrPaths;
+  } else {
+    payload.file_path = filePathOrPaths;
+    if (symbolName) {
+      payload.symbol_name = symbolName;
+    }
+  }
+  return api.post(`/repositories/${repoId}/impact/`, payload).then((res) => res.data);
+};
 
 // ─── Phase 5: Repository Health Dashboard ─────────────────────────────────
 

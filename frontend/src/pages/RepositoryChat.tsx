@@ -44,6 +44,7 @@ import toast from 'react-hot-toast';
 
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import type { Repository, ChatSession, ChatMessage, SourceReference, ChatResponse } from '../types';
+import { AgentTraceTimeline, CitationBadge, AgentModeToggle } from '../components/agent';
 import {
   getRepository,
   getChatSessions,
@@ -288,13 +289,31 @@ const MessageBubble = ({ message, repository }: { message: ChatMessage; reposito
             {message.content}
           </Typography>
         ) : (
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-            {message.content}
-          </ReactMarkdown>
+          <>
+            {message.investigation_trace && message.investigation_trace.length > 0 && (
+              <Box sx={{ mb: 2 }}>
+                <AgentTraceTimeline trace={message.investigation_trace} summary={message.summary} />
+              </Box>
+            )}
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+              {message.content}
+            </ReactMarkdown>
+          </>
         )}
       </Box>
 
-      {!isUser && message.sources && message.sources.length > 0 && (
+      {!isUser && message.evidence_citations && message.evidence_citations.length > 0 && (
+        <Box sx={{ mt: 1.4, display: 'flex', flexWrap: 'wrap', gap: 0.8, maxWidth: { xs: '90%', md: '84%' } }}>
+          <Typography sx={{ fontSize: '0.65rem', color: '#ffd21f', width: '100%', mb: 0.2, fontWeight: 700, letterSpacing: '0.05em' }}>
+            AGENT EVIDENCE CITATIONS ({message.evidence_citations.length})
+          </Typography>
+          {message.evidence_citations.map((cite, idx) => (
+            <CitationBadge key={idx} citation={cite} />
+          ))}
+        </Box>
+      )}
+
+      {!isUser && (!message.evidence_citations || message.evidence_citations.length === 0) && message.sources && message.sources.length > 0 && (
         <Box sx={{ mt: 1.4, display: 'flex', flexWrap: 'wrap', gap: 0.8, maxWidth: { xs: '90%', md: '84%' } }}>
           <Typography sx={{ fontSize: '0.65rem', color: '#64748b', width: '100%', mb: 0.2, fontWeight: 700 }}>
             VERIFIED REPOSITORY CITATIONS ({message.sources.length})
@@ -338,6 +357,13 @@ const LOADING_STAGES = [
   'Searching repository knowledge graph...',
   'Analyzing relevant AST and symbols...',
   'Synthesizing grounded developer response...',
+];
+
+const AGENT_LOADING_STAGES = [
+  'Initializing ReAct Agent Engine...',
+  'Evaluating tools & searching repository...',
+  'Analyzing AST symbols & impact radius...',
+  'Synthesizing evidence-based findings...',
 ];
 
 // ─── 4 Suggested Exploration Cards (Matches Reference Image) ─────────────────
@@ -387,6 +413,8 @@ export const RepositoryChat: React.FC = () => {
   const [loadingRepo, setLoadingRepo] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [indexing, setIndexing] = useState(false);
+  const [agentMode, setAgentMode] = useState<boolean>(() => localStorage.getItem('repomind_chat_agent_mode') === 'true');
+  const [maxIterations, setMaxIterations] = useState<number>(8);
 
   // Session Action Menu
   const [sessionMenuAnchor, setSessionMenuAnchor] = useState<null | HTMLElement>(null);
@@ -437,14 +465,15 @@ export const RepositoryChat: React.FC = () => {
   // 5. Stage rotation
   useEffect(() => {
     if (!loading) return;
+    const stages = agentMode ? AGENT_LOADING_STAGES : LOADING_STAGES;
     let idx = 0;
-    setLoadingStage(LOADING_STAGES[0]);
+    setLoadingStage(stages[0]);
     const timer = setInterval(() => {
-      idx = (idx + 1) % LOADING_STAGES.length;
-      setLoadingStage(LOADING_STAGES[idx]);
+      idx = (idx + 1) % stages.length;
+      setLoadingStage(stages[idx]);
     }, 1800);
     return () => clearInterval(timer);
-  }, [loading]);
+  }, [loading, agentMode]);
 
   const handleNewChat = () => {
     setActiveSessionId(null);
@@ -487,7 +516,14 @@ export const RepositoryChat: React.FC = () => {
     setLoading(true);
 
     try {
-      const response: ChatResponse = await sendChatMessage(repoId, text, activeSessionId);
+      const response: ChatResponse = await sendChatMessage(
+        repoId,
+        text,
+        activeSessionId,
+        false,
+        agentMode,
+        maxIterations
+      );
 
       if (!activeSessionId || activeSessionId !== response.session_id) {
         setActiveSessionId(response.session_id);
@@ -500,6 +536,10 @@ export const RepositoryChat: React.FC = () => {
         role: 'assistant',
         content: response.answer,
         sources: response.sources,
+        agent_mode: response.agent_mode,
+        investigation_trace: response.investigation_trace,
+        evidence_citations: response.evidence_citations,
+        summary: response.summary,
         created_at: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
@@ -1217,6 +1257,18 @@ export const RepositoryChat: React.FC = () => {
                     </Typography>
                     <KeyboardArrowDownIcon sx={{ color: '#94a3b8', fontSize: '0.9rem' }} />
                   </Box>
+
+                  {/* Agent Mode Toggle */}
+                  <AgentModeToggle
+                    agentMode={agentMode}
+                    onToggle={(val) => {
+                      setAgentMode(val);
+                      localStorage.setItem('repomind_chat_agent_mode', String(val));
+                    }}
+                    maxIterations={maxIterations}
+                    onMaxIterationsChange={setMaxIterations}
+                    disabled={loading}
+                  />
                 </Box>
 
                 {/* Right Send Action Button */}
