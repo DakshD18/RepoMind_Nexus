@@ -82,11 +82,17 @@ class RepositoryInvestigateView(APIView):
                 title=_auto_title_from_question(query),
             )
 
-        # 4. Extract prior conversation history
+        # 4. Extract prior conversation history & prior citations
         chat_history: List[Dict[str, str]] = []
+        prior_citations: List[Dict[str, Any]] = []
         for msg in session.messages.order_by('created_at'):
             role = 'user' if msg.role == ChatMessage.ROLE_USER else 'model'
             chat_history.append({'role': role, 'content': msg.content})
+            if msg.role == ChatMessage.ROLE_ASSISTANT and msg.sources:
+                if isinstance(msg.sources, list):
+                    for src in msg.sources:
+                        if isinstance(src, dict) and src not in prior_citations:
+                            prior_citations.append(src)
 
         # 5. Persist user message
         ChatMessage.objects.create(
@@ -103,6 +109,18 @@ class RepositoryInvestigateView(APIView):
             max_iterations = 8
         safe_max_iterations = max(1, min(max_iterations, 12))
 
+        route_mode = request.data.get('route_mode', 'auto')
+        if not isinstance(route_mode, str) or route_mode.lower() not in ('auto', 'investigate', 'conversational'):
+            route_mode = 'auto'
+        else:
+            route_mode = route_mode.lower()
+
+        use_cache = request.data.get('use_cache', True)
+        if isinstance(use_cache, str):
+            use_cache = use_cache.lower() not in ('false', '0', 'no')
+        else:
+            use_cache = bool(use_cache)
+
         include_trace = request.data.get('include_trace', True)
         if isinstance(include_trace, str):
             include_trace = include_trace.lower() not in ('false', '0', 'no')
@@ -118,6 +136,9 @@ class RepositoryInvestigateView(APIView):
                 max_iterations=safe_max_iterations,
                 chat_history=chat_history,
                 llm_client=llm_client,
+                route_mode=route_mode,
+                prior_citations=prior_citations,
+                use_cache=use_cache,
             )
         except SecurityException as e:
             logger.warning("Security exception during agent investigation: %s", e)
@@ -148,7 +169,10 @@ class RepositoryInvestigateView(APIView):
             logger.exception("Unexpected error in RepositoryInvestigateView for repo %d: %s", repo.id, e)
             err_msg = str(e)
             err_lower = err_msg.lower()
-            if any(term in err_lower for term in ['503', 'unavailable', 'high demand', 'capacity', 'overloaded']):
+            if any(term in err_lower for term in ['nodename', 'servname', 'connecterror', 'name resolution', 'connection refused']):
+                safe_message = 'Network connection failed. Unable to reach the AI model service. Please verify your internet connection.'
+                status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            elif any(term in err_lower for term in ['503', 'unavailable', 'high demand', 'capacity', 'overloaded']):
                 safe_message = 'The AI model is currently experiencing high demand. Please wait a few moments and try again.'
                 status_code = status.HTTP_503_SERVICE_UNAVAILABLE
             elif any(term in err_lower for term in ['429', 'rate limit', 'quota', 'resource_exhausted']):
@@ -182,6 +206,9 @@ class RepositoryInvestigateView(APIView):
             'message_id': assistant_msg.id,
             'title': session.title,
             'status': result.get('status', 'completed'),
+            'mode': result.get('mode', 'investigate'),
+            'cache_hit': result.get('cache_hit', False),
+            'repo_revision': result.get('repo_revision', ''),
             'repository_id': repo.id,
             'evidence_citations': result.get('evidence_citations', []),
             'sources': result.get('evidence_citations', []),

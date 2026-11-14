@@ -28,6 +28,15 @@ from rest_framework.test import APIClient
 from rest_framework import status
 
 from repositories.models import Repository, ChatSession, ChatMessage
+from agent.models import AgentSemanticCache
+from agent.cache import (
+    lookup_semantic_cache,
+    store_semantic_cache,
+    compute_query_hash,
+    normalize_query,
+    cosine_similarity,
+)
+from impact.graph import get_repository_revision
 from embeddings.models import CodeChunk
 from health.models import RepositoryHealthSnapshot
 from impact.resolver import SecurityException
@@ -35,6 +44,7 @@ from impact.resolver import SecurityException
 from agent.tools import (
     search_repository,
     read_file,
+    read_symbol,
     get_file_symbols,
     get_repository_health,
     get_git_history,
@@ -48,10 +58,18 @@ from agent.tools import (
 )
 from agent.engine import (
     run_agent_investigation,
+    run_conversational_turn,
+    classify_query_intent,
     AgentInvestigationState,
     AgentStep,
+    _harvest_citations,
 )
-from agent.prompts import AGENT_SYSTEM_INSTRUCTION, FORCED_SYNTHESIS_PROMPT
+from agent.prompts import (
+    AGENT_SYSTEM_INSTRUCTION,
+    FORCED_SYNTHESIS_PROMPT,
+    INTENT_ROUTER_PROMPT,
+    CONVERSATIONAL_AGENT_SYSTEM_INSTRUCTION,
+)
 
 
 class UnifiedAgentToolsTests(TestCase):
@@ -98,16 +116,17 @@ class UnifiedAgentToolsTests(TestCase):
 
     # ─── Test 1: Registry Schemas & Gemini Declarations ───────────────────────
 
-    def test_unified_registry_has_all_9_tools_and_valid_gemini_declarations(self):
+    def test_unified_registry_has_all_10_tools_and_valid_gemini_declarations(self):
         """
-        Registry must contain exactly 9 tools without leaking tenant fields (user, repository_id)
+        Registry must contain exactly 10 tools without leaking tenant fields (user, repository_id)
         and successfully convert to google.genai types.Tool.
         """
-        self.assertEqual(len(UNIFIED_AGENT_TOOL_SCHEMAS), 9)
+        self.assertEqual(len(UNIFIED_AGENT_TOOL_SCHEMAS), 10)
 
         expected_names = {
             'search_repository',
             'read_file',
+            'read_symbol',
             'get_file_symbols',
             'get_repository_health',
             'get_git_history',
@@ -129,7 +148,7 @@ class UnifiedAgentToolsTests(TestCase):
         gemini_tools = get_gemini_tools()
         self.assertEqual(len(gemini_tools), 1)
         declarations = gemini_tools[0].function_declarations
-        self.assertEqual(len(declarations), 9)
+        self.assertEqual(len(declarations), 10)
 
         decl_names = {d.name for d in declarations}
         self.assertEqual(decl_names, expected_names)
@@ -138,7 +157,7 @@ class UnifiedAgentToolsTests(TestCase):
 
     def test_tenant_isolation_across_all_tools(self):
         """
-        Calling any of the 9 tools on repo1 using user2 must raise Repository.DoesNotExist,
+        Calling any of the 10 tools on repo1 using user2 must raise Repository.DoesNotExist,
         both directly and via execute_agent_tool (which must fail loud).
         """
         # Direct calls
@@ -147,6 +166,9 @@ class UnifiedAgentToolsTests(TestCase):
 
         with self.assertRaises(Repository.DoesNotExist):
             read_file(self.user2, self.repo1.id, "api/models.py")
+
+        with self.assertRaises(Repository.DoesNotExist):
+            read_symbol(self.user2, self.repo1.id, "api/models.py", "UserModel")
 
         with self.assertRaises(Repository.DoesNotExist):
             get_file_symbols(self.user2, self.repo1.id, "api/models.py")
@@ -185,6 +207,15 @@ class UnifiedAgentToolsTests(TestCase):
                 self.repo1.id,
                 'read_file',
                 {'file_path': 'api/models.py'},
+                raise_errors=False,
+            )
+
+        with self.assertRaises(Repository.DoesNotExist):
+            execute_agent_tool(
+                self.user2,
+                self.repo1.id,
+                'read_symbol',
+                {'file_path': 'api/models.py', 'symbol_name': 'UserModel'},
                 raise_errors=False,
             )
 
@@ -301,6 +332,214 @@ class UnifiedAgentToolsTests(TestCase):
         self.assertFalse(err_res['success'])
         self.assertEqual(err_res['tool_name'], 'read_file')
         self.assertIn("blocked for security", err_res['error'])
+
+    # ─── Test 4b: AST-Bounded read_symbol Tool ────────────────────────────────
+
+    def test_read_symbol_extracts_complete_function_and_method(self):
+        """
+        Verifies read_symbol extracts the exact lines of both a standalone function
+        and a class method (ClassName.method_name and method_name), returning calls,
+        start_line, end_line, and content.
+        """
+        # 1. Standalone function
+        fn_res = read_symbol(self.user1, self.repo1.id, 'api/views.py', 'show_user')
+        self.assertEqual(fn_res['file_path'], 'api/views.py')
+        self.assertEqual(fn_res['symbol_name'], 'show_user')
+        self.assertEqual(fn_res['symbol_type'], 'function')
+        self.assertIsNone(fn_res['enclosing_class'])
+        self.assertEqual(fn_res['start_line'], 2)
+        self.assertEqual(fn_res['end_line'], 4)
+        self.assertEqual(fn_res['line_count'], 3)
+        self.assertIn('UserModel', fn_res['calls'])
+        self.assertFalse(fn_res['truncated'])
+        self.assertIn('def show_user():', fn_res['content'])
+        self.assertIn('return u.get_id()', fn_res['content'])
+
+        # 2. Class method using qualified ClassName.method_name
+        m_res_qual = read_symbol(self.user1, self.repo1.id, 'api/models.py', 'UserModel.get_id')
+        self.assertEqual(m_res_qual['file_path'], 'api/models.py')
+        self.assertEqual(m_res_qual['symbol_name'], 'UserModel.get_id')
+        self.assertEqual(m_res_qual['symbol_type'], 'method')
+        self.assertEqual(m_res_qual['enclosing_class'], 'UserModel')
+        self.assertEqual(m_res_qual['start_line'], 2)
+        self.assertEqual(m_res_qual['end_line'], 3)
+        self.assertEqual(m_res_qual['line_count'], 2)
+        self.assertFalse(m_res_qual['truncated'])
+        self.assertIn('def get_id(self):', m_res_qual['content'])
+        self.assertIn('return 1', m_res_qual['content'])
+
+        # 3. Class method using simple method_name
+        m_res_simple = read_symbol(self.user1, self.repo1.id, 'api/models.py', 'get_id')
+        self.assertEqual(m_res_simple['file_path'], 'api/models.py')
+        self.assertEqual(m_res_simple['symbol_name'], 'UserModel.get_id')
+        self.assertEqual(m_res_simple['symbol_type'], 'method')
+        self.assertEqual(m_res_simple['enclosing_class'], 'UserModel')
+        self.assertEqual(m_res_simple['start_line'], 2)
+        self.assertEqual(m_res_simple['end_line'], 3)
+        self.assertEqual(m_res_simple['content'], m_res_qual['content'])
+
+        # 4. Entire class extraction
+        cls_res = read_symbol(self.user1, self.repo1.id, 'api/models.py', 'UserModel')
+        self.assertEqual(cls_res['file_path'], 'api/models.py')
+        self.assertEqual(cls_res['symbol_name'], 'UserModel')
+        self.assertEqual(cls_res['symbol_type'], 'class')
+        self.assertIsNone(cls_res['enclosing_class'])
+        self.assertEqual(cls_res['start_line'], 1)
+        self.assertEqual(cls_res['end_line'], 3)
+        self.assertEqual(cls_res['line_count'], 3)
+        self.assertIn('class UserModel:', cls_res['content'])
+
+        # 5. Dispatcher execution via execute_agent_tool
+        disp_res = execute_agent_tool(
+            self.user1,
+            self.repo1.id,
+            'read_symbol',
+            {'file_path': 'api/views.py', 'symbol_name': 'show_user'},
+        )
+        self.assertTrue(disp_res['success'])
+        self.assertEqual(disp_res['symbol_name'], 'show_user')
+        self.assertEqual(disp_res['start_line'], 2)
+
+    def test_read_symbol_missing_symbol_returns_available_symbols(self):
+        """
+        Verifies requesting a non-existent symbol raises ValueError (or returns a
+        structured error via execute_agent_tool with raise_errors=False) containing
+        available symbols in that file for LLM self-correction.
+        """
+        # Direct call raises ValueError listing available symbols
+        with self.assertRaises(ValueError) as ctx:
+            read_symbol(self.user1, self.repo1.id, 'api/models.py', 'non_existent_func')
+
+        err_msg = str(ctx.exception)
+        self.assertIn("non_existent_func", err_msg)
+        self.assertIn("Available symbols:", err_msg)
+        self.assertIn("UserModel", err_msg)
+
+        # Dispatcher with raise_errors=False catches and returns error dictionary
+        disp_err = execute_agent_tool(
+            self.user1,
+            self.repo1.id,
+            'read_symbol',
+            {'file_path': 'api/models.py', 'symbol_name': 'non_existent_func'},
+            raise_errors=False,
+        )
+        self.assertFalse(disp_err['success'])
+        self.assertEqual(disp_err['tool_name'], 'read_symbol')
+        self.assertIn("Available symbols:", disp_err['error'])
+        self.assertIn("UserModel", disp_err['error'])
+
+        # Empty/invalid arguments raise ValueError
+        with self.assertRaises(ValueError):
+            read_symbol(self.user1, self.repo1.id, '', 'UserModel')
+
+        with self.assertRaises(ValueError):
+            read_symbol(self.user1, self.repo1.id, 'api/models.py', '')
+
+    def test_read_symbol_enforces_tenant_and_path_security(self):
+        """
+        Verifies User B is blocked (Repository.DoesNotExist),
+        '../' raises SecurityException, and '.env' raises PermissionError.
+        """
+        # 1. Tenant ownership violation raises Repository.DoesNotExist
+        with self.assertRaises(Repository.DoesNotExist):
+            read_symbol(self.user2, self.repo1.id, 'api/models.py', 'UserModel')
+
+        with self.assertRaises(Repository.DoesNotExist):
+            execute_agent_tool(
+                self.user2,
+                self.repo1.id,
+                'read_symbol',
+                {'file_path': 'api/models.py', 'symbol_name': 'UserModel'},
+                raise_errors=False,
+            )
+
+        # 2. Path traversal raises SecurityException
+        with self.assertRaises(SecurityException):
+            read_symbol(self.user1, self.repo1.id, '../outside.py', 'foo')
+
+        with self.assertRaises(SecurityException):
+            read_symbol(self.user1, self.repo1.id, 'api/../../etc/passwd', 'foo')
+
+        with self.assertRaises(SecurityException):
+            execute_agent_tool(
+                self.user1,
+                self.repo1.id,
+                'read_symbol',
+                {'file_path': '../escape.py', 'symbol_name': 'foo'},
+                raise_errors=False,
+            )
+
+        # 3. Sensitive configuration/credential files raise PermissionError
+        env_path = self.repo1_dir / '.env'
+        env_path.write_text("SECRET_KEY=supersecret\n", encoding='utf-8')
+
+        with self.assertRaises(PermissionError):
+            read_symbol(self.user1, self.repo1.id, '.env', 'SECRET_KEY')
+
+        err_disp = execute_agent_tool(
+            self.user1,
+            self.repo1.id,
+            'read_symbol',
+            {'file_path': '.env', 'symbol_name': 'SECRET_KEY'},
+            raise_errors=False,
+        )
+        self.assertFalse(err_disp['success'])
+        self.assertIn("blocked for security", err_disp['error'])
+
+        # Non-existent file raises FileNotFoundError
+        with self.assertRaises(FileNotFoundError):
+            read_symbol(self.user1, self.repo1.id, 'api/nonexistent.py', 'foo')
+
+    def test_read_symbol_harvests_citations_in_engine(self):
+        """
+        Verify _harvest_citations records file_path, start_line, end_line,
+        and symbol_name for read_symbol observations.
+        """
+        state = AgentInvestigationState(query="What does show_user do?", repository_id=self.repo1.id)
+        obs = {
+            'file_path': 'api/views.py',
+            'symbol_name': 'show_user',
+            'symbol_type': 'function',
+            'enclosing_class': None,
+            'start_line': 2,
+            'end_line': 4,
+            'line_count': 3,
+            'calls': ['UserModel'],
+            'truncated': False,
+            'content': 'def show_user():\n    return 1\n',
+        }
+        _harvest_citations('read_symbol', {'file_path': 'api/views.py', 'symbol_name': 'show_user'}, obs, state)
+
+        self.assertIn('api/views.py', state.visited_files)
+        self.assertEqual(len(state.evidence_citations), 1)
+        citation = state.evidence_citations[0]
+        self.assertEqual(citation['file_path'], 'api/views.py')
+        self.assertEqual(citation['start_line'], 2)
+        self.assertEqual(citation['end_line'], 4)
+        self.assertEqual(citation['symbol_name'], 'show_user')
+        self.assertEqual(citation['source_tool'], 'read_symbol')
+
+    def test_read_symbol_truncation_safety_caps(self):
+        """
+        Verify read_symbol caps single-call output to 300 lines or 12,000 characters
+        and sets continuation_hint pointing to read_file.
+        """
+        # Create a file with a 350-line function
+        long_lines = ["def mega_function():\n"]
+        for i in range(1, 350):
+            long_lines.append(f"    val_{i} = {i} * 2\n")
+        long_file = self.repo1_dir / 'api' / 'mega.py'
+        long_file.write_text("".join(long_lines), encoding='utf-8')
+
+        res = read_symbol(self.user1, self.repo1.id, 'api/mega.py', 'mega_function')
+        self.assertEqual(res['symbol_name'], 'mega_function')
+        self.assertEqual(res['start_line'], 1)
+        self.assertEqual(res['end_line'], 300)
+        self.assertEqual(res['line_count'], 300)
+        self.assertTrue(res['truncated'])
+        self.assertIsNotNone(res['continuation_hint'])
+        self.assertIn('read_file', res['continuation_hint'])
+        self.assertIn('start_line=301', res['continuation_hint'])
 
     # ─── Test 5: AST Symbol Extraction & Git History ──────────────────────────
 
@@ -827,6 +1066,112 @@ class ReActEngineTests(TestCase):
         last_user_prompt = synth_contents[-1].parts[0].text
         self.assertIn("maximum allowed investigation iterations", last_user_prompt)
 
+    # ─── Phase 5.5 Step 2 Router & Conversational Fast Path Tests ─────────────
+
+    def test_intent_router_returns_investigate_when_no_history(self):
+        """Turn 1 with empty or None chat_history always routes to INVESTIGATE."""
+        self.assertEqual(classify_query_intent("Explain that in simple terms", chat_history=None), "INVESTIGATE")
+        self.assertEqual(classify_query_intent("Explain that in simple terms", chat_history=[]), "INVESTIGATE")
+        self.assertEqual(classify_query_intent("Write a unit test for that function", chat_history=[]), "INVESTIGATE")
+        self.assertEqual(classify_query_intent("Where is auth defined?", chat_history=[]), "INVESTIGATE")
+
+    def test_intent_router_detects_conversational_followup_vs_new_investigation(self):
+        """Follow-up queries on existing history accurately classify into CONVERSATIONAL vs INVESTIGATE."""
+        history = [
+            {'role': 'user', 'content': 'Where is UserModel?'},
+            {'role': 'model', 'content': 'UserModel is defined in api/models.py.'},
+        ]
+        conversational_queries = [
+            "Explain that function in simple terms",
+            "Write a unit test for the function you just found",
+            "Summarize the risks above",
+            "Can you explain that second file in simpler words?",
+            "What did you mean by that return value?",
+            "Can you clarify how that works?",
+            "Thanks for finding that!",
+            "Refactor that snippet to use list comprehension",
+        ]
+        for q in conversational_queries:
+            intent = classify_query_intent(q, chat_history=history)
+            self.assertEqual(intent, "CONVERSATIONAL", f"Query '{q}' should be classified as CONVERSATIONAL")
+
+        investigate_queries = [
+            "Now search for PaymentController and analyze its blast radius",
+            "Where is auth defined?",
+            "Find all callers of get_id",
+            "What is the repository health score?",
+            "Show me the recent git commits for api/views.py",
+            "Analyze symbol impact of UserModel.get_id",
+        ]
+        for q in investigate_queries:
+            intent = classify_query_intent(q, chat_history=history)
+            self.assertEqual(intent, "INVESTIGATE", f"Query '{q}' should be classified as INVESTIGATE")
+
+    def test_conversational_fast_path_executes_single_llm_call_without_tools(self):
+        """
+        When routed to CONVERSATIONAL, run_agent_investigation executes exactly 1 LLM call
+        with zero tool executions, sets mode to 'conversational', preserves prior_citations,
+        and enforces tenant isolation.
+        """
+        history = [
+            {'role': 'user', 'content': 'Where is UserModel?'},
+            {'role': 'model', 'content': 'UserModel is defined in api/models.py at lines 1-3.'},
+        ]
+        citations = [
+            {
+                'file_path': 'api/models.py',
+                'start_line': 1,
+                'end_line': 3,
+                'symbol_name': 'UserModel',
+                'source_tool': 'read_symbol',
+            }
+        ]
+
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = _make_mock_response(
+            text="Here is a simple explanation: UserModel represents a user record."
+        )
+
+        result = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="Explain that function in simple terms",
+            chat_history=history,
+            prior_citations=citations,
+            llm_client=mock_client,
+            route_mode="auto",
+        )
+
+        # Exactly 1 LLM call made
+        self.assertEqual(mock_client.models.generate_content.call_count, 1)
+
+        # Tool-free configuration
+        call_config = mock_client.models.generate_content.call_args.kwargs.get('config')
+        self.assertIsNone(getattr(call_config, 'tools', None))
+
+        # Check returned structure
+        self.assertEqual(result['mode'], 'conversational')
+        self.assertEqual(result['summary']['mode'], 'conversational')
+        self.assertEqual(result['summary']['total_steps'], 0)
+        self.assertEqual(result['summary']['total_iterations'], 1)
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual(result['investigation_trace'], [])
+        self.assertEqual(result['tools_used'], [])
+        self.assertEqual(result['evidence_citations'], citations)
+        self.assertEqual(result['visited_files'], ['api/models.py'])
+        self.assertIn("UserModel represents a user record", result['answer'])
+
+        # Enforces tenant isolation upfront
+        with self.assertRaises(Repository.DoesNotExist):
+            run_agent_investigation(
+                user=self.user2,
+                repository_id=self.repo.id,
+                query="Explain that in simpler words",
+                chat_history=history,
+                route_mode="conversational",
+                llm_client=mock_client,
+            )
+
 
 # ─── Step 5.3 Agent API Endpoints & Session Integration Tests ────────────────
 
@@ -1082,6 +1427,427 @@ class AgentAPIEndpointsTests(TestCase):
         self.assertEqual(len(resp_agent.data['investigation_trace']), 1)
         mock_agent_run.assert_called_once()
         mock_handle_chat.assert_not_called()
+
+    @patch('agent.engine._generate_with_fallback')
+    def test_investigate_endpoint_conversational_followup_in_session(self, mock_generate):
+        """
+        Verifies a 2-turn API flow on POST /api/repositories/<pk>/investigate/
+        Turn 1: Runs tool investigation, creates session and persists assistant message with citations.
+        Turn 2: With session_id, sends a conversational follow-up that resolves via fast path,
+                preserves prior citations, and persists assistant message.
+        """
+        self.client.force_authenticate(user=self.user1)
+
+        # Mock responses for Turn 1 (ReAct investigation: tool call + final answer)
+        turn1_step1 = _make_mock_response(
+            text="Looking up UserModel",
+            function_calls=[('read_symbol', {'file_path': 'api/models.py', 'symbol_name': 'UserModel'})],
+        )
+        turn1_step2 = _make_mock_response(
+            text="UserModel is defined in api/models.py:L1-L3.",
+            function_calls=[],
+        )
+        # Mock response for Turn 2 (Conversational fast path: single tool-free answer)
+        turn2_resp = _make_mock_response(
+            text="In simple terms, UserModel holds basic user info and returns ID 1.",
+            function_calls=[],
+        )
+        mock_generate.side_effect = [turn1_step1, turn1_step2, turn2_resp]
+
+        # ── Turn 1: Initial Investigation ──
+        resp1 = self.client.post(
+            self.investigate_url,
+            {'query': 'Where is UserModel?'},
+            format='json',
+        )
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK)
+        session_id = resp1.data['session_id']
+        self.assertEqual(resp1.data['mode'], 'investigate')
+        self.assertEqual(len(resp1.data['evidence_citations']), 1)
+        self.assertEqual(resp1.data['evidence_citations'][0]['file_path'], 'api/models.py')
+
+        # Verify session has 2 messages (user + assistant)
+        session = ChatSession.objects.get(pk=session_id)
+        self.assertEqual(session.messages.count(), 2)
+        turn1_assistant_msg = session.messages.filter(role=ChatMessage.ROLE_ASSISTANT).first()
+        self.assertTrue(len(turn1_assistant_msg.sources) > 0)
+
+        # ── Turn 2: Conversational Follow-up in same session ──
+        resp2 = self.client.post(
+            self.investigate_url,
+            {
+                'session_id': session_id,
+                'query': 'Explain that in simpler words',
+            },
+            format='json',
+        )
+        self.assertEqual(resp2.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp2.data['session_id'], session_id)
+        self.assertEqual(resp2.data['mode'], 'conversational')
+        self.assertEqual(resp2.data['summary']['total_steps'], 0)
+        self.assertIn("basic user info", resp2.data['answer'])
+
+        # Prior citations must be preserved
+        self.assertEqual(len(resp2.data['evidence_citations']), 1)
+        self.assertEqual(resp2.data['evidence_citations'][0]['file_path'], 'api/models.py')
+
+        # Session must now have 4 messages in DB
+        self.assertEqual(session.messages.count(), 4)
+        latest_msg = session.messages.order_by('-created_at').first()
+        self.assertEqual(latest_msg.role, ChatMessage.ROLE_ASSISTANT)
+        self.assertEqual(len(latest_msg.sources), 1)
+
+
+# ─── Step 5.5 Step 3 Revision-Aware Semantic Cache Tests ───────────────────────
+
+class SemanticCacheTests(TestCase):
+    def setUp(self):
+        self.user1 = User.objects.create_user(username='cache_owner', password='pw')
+        self.user2 = User.objects.create_user(username='cache_intruder', password='pw')
+
+        self.repo = Repository.objects.create(
+            name='cache-repo',
+            owner='cachecorp',
+            url='https://github.com/cachecorp/cache-repo',
+            user=self.user1,
+        )
+
+        self.repo_dir = settings.CLONED_REPOS_DIR / f"{self.repo.owner}_{self.repo.name}_{self.repo.id}"
+        if self.repo_dir.exists():
+            shutil.rmtree(self.repo_dir, ignore_errors=True)
+        self.repo_dir.mkdir(parents=True, exist_ok=True)
+
+        self.git_repo = git.Repo.init(self.repo_dir)
+        with self.git_repo.config_writer() as cw:
+            cw.set_value("user", "name", "Cache Tester")
+            cw.set_value("user", "email", "cache@testcorp.com")
+
+        (self.repo_dir / 'api').mkdir(parents=True, exist_ok=True)
+        (self.repo_dir / 'api' / 'models.py').write_text(
+            "class UserModel:\n    def get_id(self):\n        return 1\n",
+            encoding='utf-8',
+        )
+        self.git_repo.index.add(['api/models.py'])
+        self.git_repo.index.commit("Initial commit")
+
+        self.client = APIClient()
+        self.investigate_url = f'/api/repositories/{self.repo.id}/investigate/'
+        self.chat_url = f'/api/repositories/{self.repo.id}/chat/'
+
+    def tearDown(self):
+        if self.repo_dir.exists():
+            shutil.rmtree(self.repo_dir, ignore_errors=True)
+
+    def test_semantic_cache_exact_match_hit_skips_llm(self):
+        """
+        1st call executes ReAct agent loop and stores response in semantic cache.
+        2nd identical call (even with leading/trailing spaces & varying case)
+        immediately returns cached payload with cache_hit=True, hit_count=1, and 0 LLM calls.
+        """
+        r1 = _make_mock_response(
+            text="UserModel is defined in api/models.py:L1-L3.",
+            function_calls=[],
+        )
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = r1
+
+        # Call 1: Cache Miss -> Runs LLM
+        res1 = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="Where is UserModel defined?",
+            llm_client=mock_client,
+        )
+        self.assertFalse(res1['cache_hit'])
+        self.assertEqual(res1['status'], 'completed')
+        self.assertEqual(res1['answer'], "UserModel is defined in api/models.py:L1-L3.")
+        self.assertTrue(len(res1['repo_revision']) > 0)
+        self.assertEqual(mock_client.models.generate_content.call_count, 1)
+
+        # Verify entry in AgentSemanticCache table
+        entries = AgentSemanticCache.objects.filter(repository=self.repo)
+        self.assertEqual(entries.count(), 1)
+        cache_entry = entries.first()
+        self.assertEqual(cache_entry.hit_count, 0)
+        self.assertEqual(cache_entry.repo_revision, res1['repo_revision'])
+
+        # Call 2: Exact Match -> Cache Hit (0 additional LLM calls)
+        res2 = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="  WHERE IS USERMODEL DEFINED?  ",
+            llm_client=mock_client,
+        )
+        self.assertTrue(res2['cache_hit'])
+        self.assertEqual(res2['mode'], 'semantic_cache')
+        self.assertEqual(res2['answer'], "UserModel is defined in api/models.py:L1-L3.")
+        self.assertEqual(res2['repo_revision'], res1['repo_revision'])
+        self.assertEqual(res2['summary']['cache_hit'], True)
+        # LLM client must NOT have been called a 2nd time
+        self.assertEqual(mock_client.models.generate_content.call_count, 1)
+
+        # Hit count in DB must be incremented to 1
+        cache_entry.refresh_from_db()
+        self.assertEqual(cache_entry.hit_count, 1)
+
+    def test_semantic_cache_vector_similarity_hit_skips_llm(self):
+        """
+        A query with slight phrasing variation whose embedding cosine similarity >= 0.92
+        hits the semantic cache Tier 2 and avoids spinning up the LLM.
+        """
+        def deterministic_embed(q: str) -> List[float]:
+            # Simple 2D vector: queries about UserModel have high component in dim 0
+            if "usermodel" in q.lower():
+                return [0.99, 0.05]
+            return [0.05, 0.99]
+
+        r1 = _make_mock_response(
+            text="Found UserModel definition in api/models.py.",
+            function_calls=[],
+        )
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = r1
+
+        # Seed cache via first investigation
+        res1 = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="Find the UserModel definition",
+            embed_fn=deterministic_embed,
+            llm_client=mock_client,
+        )
+        self.assertFalse(res1['cache_hit'])
+        self.assertEqual(mock_client.models.generate_content.call_count, 1)
+
+        # Call with different phrasing: "Where can I locate UserModel"
+        res2 = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="Where can I locate UserModel",
+            similarity_threshold=0.90,
+            embed_fn=deterministic_embed,
+            llm_client=mock_client,
+        )
+        self.assertTrue(res2['cache_hit'])
+        self.assertEqual(res2['mode'], 'semantic_cache')
+        self.assertEqual(res2['answer'], "Found UserModel definition in api/models.py.")
+        self.assertGreaterEqual(res2.get('cache_similarity', 0.0), 0.90)
+        # No additional LLM call
+        self.assertEqual(mock_client.models.generate_content.call_count, 1)
+
+    def test_semantic_cache_auto_invalidates_on_file_modification(self):
+        """
+        When source code in the repository is modified, get_repository_revision returns
+        a new revision hash. The cache lookup for the new revision misses, and the
+        agent re-executes against the fresh codebase state.
+        """
+        r1 = _make_mock_response(
+            text="UserModel returns ID 1.",
+            function_calls=[],
+        )
+        r2 = _make_mock_response(
+            text="UserModel was updated and now returns ID 2.",
+            function_calls=[],
+        )
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = [r1, r2]
+
+        # Call 1 on initial revision
+        res1 = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="What does UserModel do?",
+            llm_client=mock_client,
+        )
+        rev1 = res1['repo_revision']
+        self.assertFalse(res1['cache_hit'])
+        self.assertEqual(res1['answer'], "UserModel returns ID 1.")
+        self.assertEqual(mock_client.models.generate_content.call_count, 1)
+
+        # Confirm exact hit on current revision
+        res_hit = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="What does UserModel do?",
+            llm_client=mock_client,
+        )
+        self.assertTrue(res_hit['cache_hit'])
+        self.assertEqual(mock_client.models.generate_content.call_count, 1)
+
+        # Modify file on disk -> Content-based revision changes
+        (self.repo_dir / 'api' / 'models.py').write_text(
+            "class UserModel:\n    def get_id(self):\n        return 2\n",
+            encoding='utf-8',
+        )
+
+        rev2 = get_repository_revision(self.repo_dir)
+        self.assertNotEqual(rev1, rev2)
+
+        # Call 2 on new revision -> Cache Miss because revision is different
+        res2 = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="What does UserModel do?",
+            llm_client=mock_client,
+        )
+        self.assertFalse(res2['cache_hit'])
+        self.assertEqual(res2['repo_revision'], rev2)
+        self.assertEqual(res2['answer'], "UserModel was updated and now returns ID 2.")
+        self.assertEqual(mock_client.models.generate_content.call_count, 2)
+
+    def test_semantic_cache_enforces_tenant_isolation(self):
+        """
+        User B cannot access User A's cached queries or repository.
+        _resolve_authenticated_repo raises Repository.DoesNotExist upfront before any cache query.
+        """
+        # Populate cache for user1
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = _make_mock_response(
+            text="Sensitive data answer",
+            function_calls=[],
+        )
+        res = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="Show sensitive models",
+            llm_client=mock_client,
+        )
+        self.assertEqual(res['status'], 'completed')
+
+        # User 2 attempts to query repo -> raises Repository.DoesNotExist upfront
+        with self.assertRaises(Repository.DoesNotExist):
+            run_agent_investigation(
+                user=self.user2,
+                repository_id=self.repo.id,
+                query="Show sensitive models",
+                llm_client=mock_client,
+            )
+
+        # Via API: User 2 gets HTTP 404
+        self.client.force_authenticate(user=self.user2)
+        resp = self.client.post(
+            self.investigate_url,
+            {'query': 'Show sensitive models'},
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_use_cache_false_bypasses_cache(self):
+        """
+        Passing use_cache=False bypasses cache lookup and forces a fresh investigation,
+        even if an exact match exists in the cache for the current revision.
+        """
+        r1 = _make_mock_response(text="Answer 1", function_calls=[])
+        r2 = _make_mock_response(text="Answer 2 fresh", function_calls=[])
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = [r1, r2]
+
+        # Call 1: fills cache
+        res1 = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="Bypass test query",
+            llm_client=mock_client,
+        )
+        self.assertFalse(res1['cache_hit'])
+        self.assertEqual(res1['answer'], "Answer 1")
+        self.assertEqual(mock_client.models.generate_content.call_count, 1)
+
+        # Call 2 with use_cache=False: forces fresh LLM call
+        res2 = run_agent_investigation(
+            user=self.user1,
+            repository_id=self.repo.id,
+            query="Bypass test query",
+            use_cache=False,
+            llm_client=mock_client,
+        )
+        self.assertFalse(res2['cache_hit'])
+        self.assertEqual(res2['answer'], "Answer 2 fresh")
+        self.assertEqual(mock_client.models.generate_content.call_count, 2)
+
+    @patch('agent.engine._generate_with_fallback')
+    def test_investigate_endpoint_semantic_cache_and_bypass_flag(self, mock_generate):
+        """
+        API endpoint POST /api/repositories/<pk>/investigate/ respects semantic caching:
+        - 1st call: returns cache_hit=False and repo_revision.
+        - 2nd call: returns cache_hit=True, mode='semantic_cache', 0 LLM calls.
+        - 3rd call with use_cache=False: bypasses cache and calls LLM.
+        """
+        self.client.force_authenticate(user=self.user1)
+
+        r1 = _make_mock_response(text="Endpoint Answer 1", function_calls=[])
+        r2 = _make_mock_response(text="Endpoint Answer 2", function_calls=[])
+        mock_generate.side_effect = [r1, r2]
+
+        # Turn 1: Miss
+        resp1 = self.client.post(
+            self.investigate_url,
+            {'query': 'API Cache Query'},
+            format='json',
+        )
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK)
+        self.assertFalse(resp1.data['cache_hit'])
+        self.assertTrue(len(resp1.data['repo_revision']) > 0)
+        self.assertEqual(resp1.data['answer'], "Endpoint Answer 1")
+        self.assertEqual(mock_generate.call_count, 1)
+
+        # Turn 2: Hit
+        resp2 = self.client.post(
+            self.investigate_url,
+            {'query': 'API Cache Query'},
+            format='json',
+        )
+        self.assertEqual(resp2.status_code, status.HTTP_200_OK)
+        self.assertTrue(resp2.data['cache_hit'])
+        self.assertEqual(resp2.data['mode'], 'semantic_cache')
+        self.assertEqual(resp2.data['answer'], "Endpoint Answer 1")
+        self.assertEqual(mock_generate.call_count, 1)  # No new LLM call!
+
+        # Turn 3: Bypass
+        resp3 = self.client.post(
+            self.investigate_url,
+            {'query': 'API Cache Query', 'use_cache': False},
+            format='json',
+        )
+        self.assertEqual(resp3.status_code, status.HTTP_200_OK)
+        self.assertFalse(resp3.data['cache_hit'])
+        self.assertEqual(resp3.data['answer'], "Endpoint Answer 2")
+        self.assertEqual(mock_generate.call_count, 2)
+
+    @patch('agent.engine._generate_with_fallback')
+    def test_chat_endpoint_agent_mode_semantic_cache(self, mock_generate):
+        """
+        POST /api/repositories/<pk>/chat/ with agent_mode=True integrates with semantic cache.
+        Second identical agent query hits the cache with cache_hit=True.
+        """
+        self.client.force_authenticate(user=self.user1)
+
+        r1 = _make_mock_response(text="Chat Agent Answer", function_calls=[])
+        mock_generate.side_effect = [r1]
+
+        # 1st call
+        resp1 = self.client.post(
+            self.chat_url,
+            {'message': 'Chat agent question', 'agent_mode': True},
+            format='json',
+        )
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK)
+        self.assertFalse(resp1.data['cache_hit'])
+        self.assertEqual(resp1.data['answer'], "Chat Agent Answer")
+        self.assertEqual(mock_generate.call_count, 1)
+
+        # 2nd call: Cache hit
+        resp2 = self.client.post(
+            self.chat_url,
+            {'message': 'Chat agent question', 'agent_mode': True},
+            format='json',
+        )
+        self.assertEqual(resp2.status_code, status.HTTP_200_OK)
+        self.assertTrue(resp2.data['cache_hit'])
+        self.assertEqual(resp2.data['mode'], 'semantic_cache')
+        self.assertEqual(resp2.data['answer'], "Chat Agent Answer")
+        self.assertEqual(mock_generate.call_count, 1)
+
 
 
 

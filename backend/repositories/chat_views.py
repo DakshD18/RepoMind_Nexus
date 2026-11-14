@@ -134,11 +134,17 @@ class ChatView(APIView):
                     title=_auto_title_from_question(message),
                 )
 
-            # Retrieve prior messages for chat_history
+            # Retrieve prior messages for chat_history and prior citations
             chat_history = []
+            prior_citations = []
             for msg in session.messages.order_by('created_at'):
                 role = 'user' if msg.role == ChatMessage.ROLE_USER else 'model'
                 chat_history.append({'role': role, 'content': msg.content})
+                if msg.role == ChatMessage.ROLE_ASSISTANT and msg.sources:
+                    if isinstance(msg.sources, list):
+                        for src in msg.sources:
+                            if isinstance(src, dict) and src not in prior_citations:
+                                prior_citations.append(src)
 
             # Save user message
             ChatMessage.objects.create(
@@ -148,6 +154,13 @@ class ChatView(APIView):
             )
 
             llm_client = getattr(request, '_llm_client', None)
+            route_mode = serializer.validated_data.get('route_mode', 'auto')
+            if not isinstance(route_mode, str) or route_mode.lower() not in ('auto', 'investigate', 'conversational'):
+                route_mode = 'auto'
+            else:
+                route_mode = route_mode.lower()
+
+            use_cache = serializer.validated_data.get('use_cache', True)
 
             try:
                 agent_result = run_agent_investigation(
@@ -157,10 +170,27 @@ class ChatView(APIView):
                     max_iterations=max_iterations,
                     chat_history=chat_history,
                     llm_client=llm_client,
+                    route_mode=route_mode,
+                    prior_citations=prior_citations,
+                    use_cache=use_cache,
                 )
             except Exception as e:
                 logger.exception("Agent mode execution failed for repo %d: %s", pk, e)
-                return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                err_msg = str(e)
+                err_lower = err_msg.lower()
+                if any(t in err_lower for t in ['nodename', 'servname', 'connecterror', 'name resolution', 'connection refused']):
+                    safe_message = "Network connection failed. Unable to reach the AI model service or external APIs. Please verify your internet connection."
+                    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+                elif any(t in err_lower for t in ['503', 'unavailable', 'high demand', 'capacity', 'overloaded']):
+                    safe_message = "The AI model is currently experiencing high demand. Please wait a few moments and try again."
+                    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+                elif any(t in err_lower for t in ['429', 'rate limit', 'quota', 'resource_exhausted']):
+                    safe_message = "AI rate limit or quota reached. Please wait a moment before sending another message."
+                    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+                else:
+                    safe_message = f"Investigation error: {err_msg}"
+                    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+                return Response({'error': safe_message}, status=status_code)
 
             assistant_msg = ChatMessage.objects.create(
                 session=session,
@@ -181,7 +211,10 @@ class ChatView(APIView):
                 'answer': agent_result.get('answer', ''),
                 'sources': agent_result.get('evidence_citations', []),
                 'agent_mode': True,
+                'mode': agent_result.get('mode', 'investigate'),
                 'status': agent_result.get('status', 'completed'),
+                'cache_hit': agent_result.get('cache_hit', False),
+                'repo_revision': agent_result.get('repo_revision', ''),
                 'evidence_citations': agent_result.get('evidence_citations', []),
                 'investigation_trace': agent_result.get('investigation_trace', []),
                 'visited_files': agent_result.get('visited_files', []),

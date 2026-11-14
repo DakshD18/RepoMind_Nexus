@@ -151,7 +151,161 @@ def read_file(
     }
 
 
-# ─── 2. Scoped Symbol Parser ──────────────────────────────────────────────────
+# ─── 2. AST-Bounded Symbol Reader (read_symbol) ───────────────────────────────
+
+def read_symbol(
+    user: Any,
+    repository_id: int,
+    file_path: str,
+    symbol_name: str,
+) -> Dict[str, Any]:
+    """
+    Surgically read the complete implementation of a function, class, or method by symbol name.
+    Uses AST / Tree-sitter line boundaries (start_line, end_line) rather than arbitrary slicing.
+    Enforces tenant authorization, blocks directory traversal (../), blocks sensitive files,
+    and applies a generous 300-line or 12,000-character safety budget.
+    """
+    repo, repo_dir = _resolve_authenticated_repo(user, repository_id)
+
+    if not file_path or not isinstance(file_path, str) or not file_path.strip():
+        raise ValueError('A valid "file_path" string is required.')
+
+    if not symbol_name or not isinstance(symbol_name, str) or not symbol_name.strip():
+        raise ValueError('A valid "symbol_name" string is required.')
+
+    target_symbol = symbol_name.strip()
+    target_full_path = validate_safe_path(repo_dir, file_path.strip())
+    rel_path = str(target_full_path.relative_to(repo_dir))
+
+    if _is_sensitive_file(rel_path):
+        raise PermissionError(
+            f"Access to sensitive configuration, credential, or cache file is blocked for security: '{rel_path}'."
+        )
+
+    if not target_full_path.exists() or not target_full_path.is_file():
+        raise FileNotFoundError(f"File '{rel_path}' does not exist in repository {repository_id}.")
+
+    parse_res = parse_source_file(rel_path, target_full_path)
+    if parse_res is None:
+        raise ValueError(
+            f"Cannot parse symbols from '{rel_path}': file type is unsupported or parsing failed."
+        )
+
+    def _matches_symbol(s, target: str) -> bool:
+        if s.name == target:
+            return True
+        if s.enclosing_class:
+            if f"{s.enclosing_class}.{s.name}" == target:
+                return True
+            if s.name == f"{s.enclosing_class}.{target}":
+                return True
+            if s.symbol_type == 'method' and s.name.split('.')[-1] == target:
+                return True
+        return False
+
+    matched_sym = None
+    # Pass 1: exact match on s.name or explicit qualified match
+    for s in parse_res.symbol_defs:
+        if s.name == target_symbol or (s.enclosing_class and f"{s.enclosing_class}.{s.name}" == target_symbol):
+            matched_sym = s
+            break
+
+    # Pass 2: method resolution (e.g. 'get_id' matching 'UserModel.get_id')
+    if not matched_sym:
+        for s in parse_res.symbol_defs:
+            if _matches_symbol(s, target_symbol):
+                matched_sym = s
+                break
+
+    if not matched_sym:
+        available_names: List[str] = []
+        for s in parse_res.symbol_defs:
+            if s.name not in available_names:
+                available_names.append(s.name)
+
+        if available_names:
+            symbols_hint = ", ".join(available_names[:20])
+            raise ValueError(
+                f"Symbol '{target_symbol}' not found in '{rel_path}'. Available symbols: {symbols_hint}"
+            )
+        else:
+            raise ValueError(
+                f"Symbol '{target_symbol}' not found in '{rel_path}'. No symbols could be parsed from this file."
+            )
+
+    try:
+        raw_text = target_full_path.read_text(encoding='utf-8', errors='replace')
+    except Exception as e:
+        raise OSError(f"Failed to read file '{rel_path}': {str(e)}")
+
+    lines = raw_text.splitlines(keepends=True)
+    total_lines = len(lines)
+
+    if total_lines == 0:
+        return {
+            'file_path': rel_path,
+            'symbol_name': matched_sym.name,
+            'symbol_type': matched_sym.symbol_type,
+            'enclosing_class': matched_sym.enclosing_class,
+            'start_line': 1,
+            'end_line': 0,
+            'line_count': 0,
+            'calls': sorted(list(set(matched_sym.calls or []))),
+            'truncated': False,
+            'content': '',
+            'continuation_hint': None,
+        }
+
+    start_line = max(1, matched_sym.start_line)
+    declared_end = max(start_line, min(matched_sym.end_line, total_lines))
+
+    # Generous safety cap: max 300 lines per symbol call
+    max_lines = 300
+    line_capped = False
+    actual_end = declared_end
+
+    if (actual_end - start_line + 1) > max_lines:
+        actual_end = start_line + max_lines - 1
+        line_capped = True
+
+    selected_lines = lines[start_line - 1 : actual_end]
+    content_str = "".join(selected_lines)
+
+    # Character limit: 12,000 characters
+    char_capped = False
+    if len(content_str) > 12000:
+        content_str = (
+            content_str[:12000]
+            + "\n... [Content truncated at 12,000 character limit. Use read_file to inspect remaining lines]"
+        )
+        char_capped = True
+
+    is_truncated = line_capped or char_capped or (actual_end < declared_end)
+
+    continuation_hint = None
+    if is_truncated:
+        continuation_hint = (
+            f"Symbol '{matched_sym.name}' exceeds single-call budget and was truncated "
+            f"(lines {start_line}-{actual_end} of {declared_end}). "
+            f"To inspect remaining lines, invoke read_file with start_line={actual_end + 1} and end_line={declared_end}."
+        )
+
+    return {
+        'file_path': rel_path,
+        'symbol_name': matched_sym.name,
+        'symbol_type': matched_sym.symbol_type,
+        'enclosing_class': matched_sym.enclosing_class,
+        'start_line': matched_sym.start_line,
+        'end_line': actual_end,
+        'line_count': max(0, actual_end - matched_sym.start_line + 1),
+        'calls': sorted(list(set(matched_sym.calls or []))),
+        'truncated': is_truncated,
+        'content': content_str,
+        'continuation_hint': continuation_hint,
+    }
+
+
+# ─── 3. Scoped Symbol Parser ──────────────────────────────────────────────────
 
 def get_file_symbols(
     user: Any,
@@ -527,7 +681,7 @@ def search_repository(
     }
 
 
-# ─── 6. Unified Tool Schemas (9 Tools) ─────────────────────────────────────────
+# ─── 6. Unified Tool Schemas (10 Tools) ────────────────────────────────────────
 
 UNIFIED_AGENT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
@@ -571,6 +725,24 @@ UNIFIED_AGENT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
             },
             "required": ["file_path"],
+        },
+    },
+    {
+        "name": "read_symbol",
+        "description": "Read the complete implementation of a function, method, or class by its symbol name using AST line boundaries, avoiding arbitrary line slicing.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "file_path": {
+                    "type": "string",
+                    "description": "Repository-relative path of the source file containing the symbol (e.g. 'backend/services/auth.py').",
+                },
+                "symbol_name": {
+                    "type": "string",
+                    "description": "Name of the target function, class, or method (e.g. 'login', 'AuthService', or 'AuthService.login').",
+                },
+            },
+            "required": ["file_path", "symbol_name"],
         },
     },
     {
@@ -628,7 +800,7 @@ UNIFIED_AGENT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
 
 def get_gemini_tools() -> list:
     """
-    Construct google.genai types.Tool instance containing all 9 FunctionDeclarations
+    Construct google.genai types.Tool instance containing all 10 FunctionDeclarations
     for Gemini function calling.
     """
     from google.genai import types
@@ -695,6 +867,13 @@ def execute_agent_tool(
                 file_path=args.get('file_path', ''),
                 start_line=args.get('start_line', 1),
                 end_line=args.get('end_line', 120),
+            )
+        elif name == 'read_symbol':
+            res = read_symbol(
+                user=user,
+                repository_id=repository_id,
+                file_path=args.get('file_path', ''),
+                symbol_name=args.get('symbol_name', ''),
             )
         elif name == 'get_file_symbols':
             res = get_file_symbols(

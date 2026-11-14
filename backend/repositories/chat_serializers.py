@@ -40,3 +40,5 @@ class ChatRequestSerializer(serializers.Serializer):
     debug = serializers.BooleanField(required=False, default=False)
     agent_mode = serializers.BooleanField(required=False, default=False)
     max_iterations = serializers.IntegerField(required=False, default=8, min_value=1, max_value=12)
+    route_mode = serializers.CharField(required=False, default='auto')
+    use_cache = serializers.BooleanField(required=False, default=True)
