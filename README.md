@@ -1,4 +1,4 @@
-# RepoMind 🧠
+# RepoMind Nexus 🧠
 
 ### Agentic AI-Powered Repository Intelligence Platform
 
