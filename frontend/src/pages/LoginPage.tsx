@@ -180,12 +180,25 @@ export const LoginPage: React.FC = () => {
         sx={{
           position: 'absolute',
           top: '-20%',
-          left: '50%',
+          left: '38%',
           transform: 'translateX(-50%)',
-          width: '750px',
-          height: '750px',
+          width: '720px',
+          height: '720px',
           borderRadius: '50%',
           background: 'radial-gradient(circle, rgba(255, 210, 31, 0.08) 0%, rgba(245, 158, 11, 0.02) 45%, transparent 70%)',
+          filter: 'blur(70px)',
+          pointerEvents: 'none',
+        }}
+      />
+      <Box
+        sx={{
+          position: 'absolute',
+          bottom: '-22%',
+          right: '12%',
+          width: '620px',
+          height: '620px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(56, 189, 248, 0.07) 0%, rgba(56, 189, 248, 0.02) 45%, transparent 70%)',
           filter: 'blur(70px)',
           pointerEvents: 'none',
         }}
@@ -220,7 +233,7 @@ export const LoginPage: React.FC = () => {
           fontSize: '0.85rem',
           fontWeight: 600,
           transition: 'all 0.2s',
-          '&:hover': { color: '#ffd21f', transform: 'translateX(-2px)' },
+          '&:hover': { color: '#38bdf8', transform: 'translateX(-2px)' },
         }}
       >
         <ArrowBackIcon fontSize="small" />
@@ -371,8 +384,8 @@ export const LoginPage: React.FC = () => {
                   transition: 'all 0.18s ease',
                   '&:hover': {
                     background: 'rgba(28, 28, 40, 0.95)',
-                    borderColor: 'rgba(255, 210, 31, 0.45)',
-                    color: '#ffd21f',
+                    borderColor: 'rgba(56, 189, 248, 0.45)',
+                    color: '#38bdf8',
                   },
                 }}
               >
@@ -395,7 +408,7 @@ export const LoginPage: React.FC = () => {
                   />
                 </svg>
                 Continue with Google{' '}
-                <span style={{ color: '#ffd21f', fontSize: '0.75rem', fontWeight: 700 }}>(Dev Mode)</span>
+                <span style={{ color: '#38bdf8', fontSize: '0.75rem', fontWeight: 700 }}>(Dev Mode)</span>
               </Button>
             )}
 
@@ -418,9 +431,9 @@ export const LoginPage: React.FC = () => {
                 transition: 'all 0.18s ease',
                 '&:hover': {
                   background: 'rgba(28, 28, 40, 0.95)',
-                  borderColor: 'rgba(255, 210, 31, 0.45)',
-                  color: '#ffd21f',
-                  '& .MuiButton-startIcon': { color: '#ffd21f' },
+                  borderColor: 'rgba(56, 189, 248, 0.45)',
+                  color: '#38bdf8',
+                  '& .MuiButton-startIcon': { color: '#38bdf8' },
                 },
               }}
             >
@@ -428,7 +441,7 @@ export const LoginPage: React.FC = () => {
               {hasGitHubOAuth ? (
                 ''
               ) : (
-                <span style={{ color: '#ffd21f', fontSize: '0.75rem', fontWeight: 700, marginLeft: 6 }}>
+                <span style={{ color: '#38bdf8', fontSize: '0.75rem', fontWeight: 700, marginLeft: 6 }}>
                   (Dev Mode)
                 </span>
               )}

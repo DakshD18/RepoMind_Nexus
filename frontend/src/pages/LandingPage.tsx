@@ -79,10 +79,10 @@ export const LandingPage: React.FC = () => {
           position: 'absolute',
           bottom: '20%',
           left: '-10%',
-          width: '650px',
-          height: '650px',
+          width: '680px',
+          height: '680px',
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(255, 210, 31, 0.05) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(56, 189, 248, 0.07) 0%, rgba(56, 189, 248, 0.02) 45%, transparent 70%)',
           filter: 'blur(70px)',
           pointerEvents: 'none',
         }}
@@ -356,9 +356,9 @@ export const LandingPage: React.FC = () => {
                   px: 3,
                   transition: 'all 0.2s',
                   '&:hover': {
-                    borderColor: '#ffd21f',
-                    background: 'rgba(255, 210, 31, 0.08)',
-                    color: '#ffd21f',
+                    borderColor: '#38bdf8',
+                    background: 'rgba(56, 189, 248, 0.08)',
+                    color: '#38bdf8',
                   },
                 }}
               >
@@ -414,9 +414,9 @@ export const LandingPage: React.FC = () => {
           <Grid container spacing={3}>
             {[
               { label: 'Grounding Precision', value: '100%', sub: 'Zero hallucinated citations', icon: <CheckCircleIcon sx={{ color: '#ffd21f' }} /> },
-              { label: 'Vector Retrieval', value: '< 350ms', sub: 'pgvector multi-stage hybrid search', icon: <SpeedIcon sx={{ color: '#ffd21f' }} /> },
+              { label: 'Vector Retrieval', value: '< 350ms', sub: 'pgvector multi-stage hybrid search', icon: <SpeedIcon sx={{ color: '#38bdf8' }} /> },
               { label: 'Codebase Memory', value: '100+ Commits', sub: 'Indexed GitHub history & authors', icon: <HistoryIcon sx={{ color: '#ffd21f' }} /> },
-              { label: 'Security & Isolation', value: 'AST Grounded', sub: 'Per-repository cryptographic safety', icon: <SecurityIcon sx={{ color: '#ffd21f' }} /> },
+              { label: 'Security & Isolation', value: 'AST Grounded', sub: 'Per-repository cryptographic safety', icon: <SecurityIcon sx={{ color: '#38bdf8' }} /> },
             ].map((stat) => (
               <Grid size={{ xs: 6, md: 3 }} key={stat.label}>
                 <Box sx={{ px: { xs: 1, sm: 2 } }}>
@@ -491,33 +491,53 @@ export const LandingPage: React.FC = () => {
                 title: 'Repository Intelligence',
                 desc: 'Chat naturally with an entire GitHub repository. Understand authentication, APIs, business logic, dependencies, and workflows instantly.',
                 tag: undefined,
+                accent: 'gold' as const,
               },
               {
                 icon: <HistoryIcon sx={{ color: '#ffd21f' }} />,
                 title: 'Repository Memory',
                 desc: 'Understand why decisions were made by analyzing commits, pull requests, issues, and documentation in a unified knowledge graph.',
                 tag: '⭐ Flagship Feature',
+                accent: 'gold' as const,
               },
               {
-                icon: <AccountTreeIcon sx={{ color: '#ffd21f' }} />,
+                icon: <SecurityIcon sx={{ color: '#38bdf8' }} />,
+                title: 'Multi-Agent PR Audit',
+                desc: 'Automated 3-agent LangGraph security & regression review with citation verification and Human-in-the-Loop approval gates.',
+                tag: '⚡ LangGraph + HITL',
+                accent: 'cyan' as const,
+              },
+              {
+                icon: <AccountTreeIcon sx={{ color: '#38bdf8' }} />,
                 title: 'Impact Analysis',
                 desc: 'Before changing code, instantly understand what APIs, services, and modules may be affected across the system.',
                 tag: undefined,
+                accent: 'cyan' as const,
               },
               {
                 icon: <InsightsIcon sx={{ color: '#ffd21f' }} />,
                 title: 'Repository Health Dashboard',
                 desc: 'Monitor code quality, documentation, maintainability, technical debt, dependency health, and overall repository metrics.',
                 tag: undefined,
+                accent: 'gold' as const,
               },
               {
-                icon: <AutoAwesomeIcon sx={{ color: '#ffd21f' }} />,
+                icon: <AutoAwesomeIcon sx={{ color: '#38bdf8' }} />,
                 title: 'Productivity Intelligence',
                 desc: 'Automatically generate release notes, changelogs, sprint summaries, and documentation from your repository\'s history.',
                 tag: undefined,
+                accent: 'cyan' as const,
               },
-            ].map((f, index) => (
-              <Grid size={{ xs: 12, md: index < 2 ? 6 : 4 }} key={f.title}>
+            ].map((f) => {
+              const isCyan = f.accent === 'cyan';
+              const accentHex = isCyan ? '#38bdf8' : '#ffd21f';
+              const accentBorder = isCyan ? 'rgba(56, 189, 248, 0.45)' : 'rgba(255, 210, 31, 0.45)';
+              const accentBorderSoft = isCyan ? 'rgba(56, 189, 248, 0.28)' : 'rgba(255, 210, 31, 0.25)';
+              const accentBg = isCyan ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255, 210, 31, 0.12)';
+              const accentGlow = isCyan ? 'rgba(56, 189, 248, 0.14)' : 'rgba(255, 210, 31, 0.12)';
+
+              return (
+              <Grid size={{ xs: 12, md: 4 }} key={f.title}>
                 <Card
                   sx={{
                     height: '100%',
@@ -529,10 +549,10 @@ export const LandingPage: React.FC = () => {
                     position: 'relative',
                     overflow: 'hidden',
                     '&:hover': {
-                      border: '1px solid rgba(255, 210, 31, 0.45)',
+                      border: `1px solid ${accentBorder}`,
                       background: 'rgba(24, 24, 32, 0.8)',
                       transform: 'translateY(-4px)',
-                      boxShadow: '0 16px 36px rgba(0, 0, 0, 0.7), 0 0 24px rgba(255, 210, 31, 0.12)',
+                      boxShadow: `0 16px 36px rgba(0, 0, 0, 0.7), 0 0 24px ${accentGlow}`,
                     },
                   }}
                 >
@@ -543,9 +563,9 @@ export const LandingPage: React.FC = () => {
                           position: 'absolute',
                           top: 20,
                           right: 20,
-                          background: 'rgba(255, 210, 31, 0.12)',
-                          color: '#ffd21f',
-                          border: '1px solid rgba(255, 210, 31, 0.35)',
+                          background: accentBg,
+                          color: accentHex,
+                          border: `1px solid ${accentBorderSoft}`,
                           px: 1.4,
                           py: 0.45,
                           borderRadius: '16px',
@@ -565,12 +585,12 @@ export const LandingPage: React.FC = () => {
                         height: 48,
                         borderRadius: '12px',
                         background: '#12121a',
-                        border: '1px solid rgba(255, 210, 31, 0.25)',
+                        border: `1px solid ${accentBorderSoft}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         mb: 2.8,
-                        boxShadow: '0 0 16px rgba(255, 210, 31, 0.1)',
+                        boxShadow: `0 0 16px ${accentGlow}`,
                       }}
                     >
                       {f.icon}
@@ -584,7 +604,8 @@ export const LandingPage: React.FC = () => {
                   </CardContent>
                 </Card>
               </Grid>
-            ))}
+              );
+            })}
           </Grid>
         </Box>
 
@@ -599,12 +620,12 @@ export const LandingPage: React.FC = () => {
                 px: 1.6,
                 py: 0.5,
                 borderRadius: '20px',
-                background: 'rgba(255, 210, 31, 0.08)',
-                border: '1px solid rgba(255, 210, 31, 0.25)',
+                background: 'rgba(56, 189, 248, 0.08)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
                 mb: 2,
               }}
             >
-              <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#ffd21f', letterSpacing: '0.06em' }}>
+              <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#38bdf8', letterSpacing: '0.06em' }}>
                 HOW IT WORKS
               </Typography>
             </Box>
@@ -654,7 +675,7 @@ export const LandingPage: React.FC = () => {
                 left: '8%',
                 right: '8%',
                 height: '2px',
-                background: 'linear-gradient(90deg, transparent 0%, rgba(255, 210, 31, 0.5) 50%, transparent 100%)',
+                background: 'linear-gradient(90deg, transparent 0%, rgba(255, 210, 31, 0.5) 28%, rgba(56, 189, 248, 0.65) 52%, rgba(255, 210, 31, 0.5) 78%, transparent 100%)',
                 zIndex: 0,
               }}
             />
@@ -664,26 +685,36 @@ export const LandingPage: React.FC = () => {
                 icon: <GitHubIcon sx={{ color: '#ffd21f', fontSize: 24 }} />,
                 title: 'Connect GitHub',
                 desc: 'Paste URL or connect repo',
+                accent: '#ffd21f',
+                glow: 'rgba(255, 210, 31, 0.3)',
               },
               {
-                icon: <CodeIcon sx={{ color: '#ffd21f', fontSize: 24 }} />,
+                icon: <CodeIcon sx={{ color: '#38bdf8', fontSize: 24 }} />,
                 title: 'Repository Parser',
                 desc: 'AST & dependency mapping',
+                accent: '#38bdf8',
+                glow: 'rgba(56, 189, 248, 0.3)',
               },
               {
                 icon: <StorageIcon sx={{ color: '#ffd21f', fontSize: 24 }} />,
                 title: 'Knowledge Base',
                 desc: 'pgvector embeddings generation',
+                accent: '#ffd21f',
+                glow: 'rgba(255, 210, 31, 0.3)',
               },
               {
-                icon: <PsychologyIcon sx={{ color: '#ffd21f', fontSize: 24 }} />,
+                icon: <PsychologyIcon sx={{ color: '#38bdf8', fontSize: 24 }} />,
                 title: 'AI Intelligence',
                 desc: 'Grounded contextual reasoning',
+                accent: '#38bdf8',
+                glow: 'rgba(56, 189, 248, 0.3)',
               },
               {
                 icon: <BoltIcon sx={{ color: '#ffd21f', fontSize: 24 }} />,
                 title: 'Developer Insights',
                 desc: 'Instant expert codebase answers',
+                accent: '#ffd21f',
+                glow: 'rgba(255, 210, 31, 0.3)',
               },
             ].map((step, idx) => (
               <Box
@@ -713,9 +744,9 @@ export const LandingPage: React.FC = () => {
                       boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
                       '&:hover': {
                         transform: 'scale(1.08)',
-                        borderColor: '#ffd21f',
+                        borderColor: step.accent,
                         background: '#181822',
-                        boxShadow: '0 0 25px rgba(255, 210, 31, 0.3)',
+                        boxShadow: `0 0 25px ${step.glow}`,
                       },
                     }}
                   >
@@ -730,8 +761,8 @@ export const LandingPage: React.FC = () => {
                       height: 24,
                       borderRadius: '50%',
                       background: '#050507',
-                      border: '1.5px solid #ffd21f',
-                      color: '#ffd21f',
+                      border: `1.5px solid ${step.accent}`,
+                      color: step.accent,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -776,7 +807,8 @@ export const LandingPage: React.FC = () => {
               transform: 'translate(-50%, -50%)',
               width: '100%',
               height: '100%',
-              background: 'radial-gradient(circle at center, rgba(255, 210, 31, 0.12) 0%, transparent 70%)',
+              background:
+                'radial-gradient(circle at 35% 50%, rgba(255, 210, 31, 0.12) 0%, transparent 55%), radial-gradient(circle at 70% 50%, rgba(56, 189, 248, 0.08) 0%, transparent 60%)',
               pointerEvents: 'none',
             }}
           />

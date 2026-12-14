@@ -17,6 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from repositories.models import Repository, ChatSession, ChatMessage
 from impact.resolver import SecurityException
 from .engine import run_agent_investigation
+from .pr_review_graph import run_pr_review, resume_pr_review
 
 logger = logging.getLogger(__name__)
 
@@ -221,4 +222,156 @@ class RepositoryInvestigateView(APIView):
             response_data['investigation_trace'] = result.get('investigation_trace', [])
 
         return Response(response_data, status=status.HTTP_200_OK)
+
+
+def _parse_bool_option(raw_val: Any, default: bool = True) -> bool:
+    if raw_val is None:
+        return default
+    if isinstance(raw_val, bool):
+        return raw_val
+    if isinstance(raw_val, str):
+        return raw_val.strip().lower() not in ('false', '0', 'no', '')
+    return bool(raw_val)
+
+
+def _handle_pr_review_exception(exc: Exception, repo_id: int) -> Response:
+    if isinstance(exc, SecurityException):
+        logger.warning("Security exception during PR review on repo %d: %s", repo_id, exc)
+        return Response({'error': f"Security violation: {str(exc)}"}, status=status.HTTP_403_FORBIDDEN)
+    if isinstance(exc, PermissionError):
+        logger.warning("Permission error during PR review on repo %d: %s", repo_id, exc)
+        return Response({'error': str(exc)}, status=status.HTTP_403_FORBIDDEN)
+    if isinstance(exc, (ValueError, FileNotFoundError)):
+        return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    if isinstance(exc, RuntimeError):
+        logger.error("PR review runtime error for repo %d: %s", repo_id, exc)
+        err_msg = str(exc)
+        err_lower = err_msg.lower()
+        if any(term in err_lower for term in ['503', 'unavailable', 'high demand', 'capacity', 'overloaded']):
+            safe_message = 'The AI model is currently experiencing high demand. Please wait a few moments and try again.'
+        elif any(term in err_lower for term in ['429', 'rate limit', 'quota', 'resource_exhausted']):
+            safe_message = 'AI rate limit reached. Please wait a moment before sending another PR review request.'
+        else:
+            safe_message = err_msg
+        return Response({'error': safe_message}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    logger.exception("Unexpected error in PR review view for repo %d: %s", repo_id, exc)
+    return Response(
+        {'error': str(exc) or 'An unexpected error occurred during PR review.'},
+        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    )
+
+
+class RepositoryPRReviewView(APIView):
+    """
+    POST /api/repositories/<int:pk>/pr-review/
+
+    Start a multi-agent LangGraph PR Review & Security Audit workflow.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        try:
+            repo = Repository.objects.get(pk=pk, user=request.user)
+        except Repository.DoesNotExist:
+            return Response({'error': 'Repository not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        changed_files = request.data.get('changed_files')
+        if (
+            not isinstance(changed_files, list)
+            or len(changed_files) == 0
+            or not all(isinstance(f, str) and f.strip() for f in changed_files)
+        ):
+            return Response(
+                {'error': '"changed_files" must be a non-empty list of repository-relative file path strings.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        pr_title = request.data.get('pr_title', '')
+        if pr_title is None or not isinstance(pr_title, str):
+            pr_title = str(pr_title or '')
+
+        pr_description = request.data.get('pr_description', '')
+        if pr_description is None or not isinstance(pr_description, str):
+            pr_description = str(pr_description or '')
+
+        require_approval = _parse_bool_option(request.data.get('require_approval'), default=True)
+
+        raw_max_revisions = request.data.get('max_revisions', 2)
+        try:
+            max_revisions = max(1, min(int(raw_max_revisions), 3))
+        except (TypeError, ValueError):
+            max_revisions = 2
+
+        security_llm = getattr(request, '_security_llm', None)
+        verifier_llm = getattr(request, '_verifier_llm', None)
+
+        try:
+            result = run_pr_review(
+                user=request.user,
+                repository_id=repo.id,
+                changed_files=[f.strip() for f in changed_files],
+                pr_title=pr_title,
+                pr_description=pr_description,
+                require_approval=require_approval,
+                max_revisions=max_revisions,
+                security_llm=security_llm,
+                verifier_llm=verifier_llm,
+            )
+        except Exception as exc:
+            return _handle_pr_review_exception(exc, repo.id)
+
+        return Response(result, status=status.HTTP_200_OK)
+
+
+class RepositoryPRReviewResumeView(APIView):
+    """
+    POST /api/repositories/<int:pk>/pr-review/resume/
+
+    Resume an interrupted LangGraph PR Review workflow with a human decision
+    ("approve" or "reject") and optional feedback.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        try:
+            repo = Repository.objects.get(pk=pk, user=request.user)
+        except Repository.DoesNotExist:
+            return Response({'error': 'Repository not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        thread_id = request.data.get('thread_id')
+        if not thread_id or not isinstance(thread_id, str) or not thread_id.strip():
+            return Response(
+                {'error': 'A non-empty "thread_id" string is required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        decision = request.data.get('decision')
+        if not isinstance(decision, str) or decision.strip().lower() not in ('approve', 'reject'):
+            return Response(
+                {'error': '"decision" is required and must be either "approve" or "reject".'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        feedback = request.data.get('feedback', '')
+        if feedback is None or not isinstance(feedback, str):
+            feedback = str(feedback or '')
+
+        security_llm = getattr(request, '_security_llm', None)
+        verifier_llm = getattr(request, '_verifier_llm', None)
+
+        try:
+            result = resume_pr_review(
+                user=request.user,
+                repository_id=repo.id,
+                thread_id=thread_id.strip(),
+                decision=decision.strip().lower(),
+                feedback=feedback,
+                security_llm=security_llm,
+                verifier_llm=verifier_llm,
+            )
+        except Exception as exc:
+            return _handle_pr_review_exception(exc, repo.id)
+
+        return Response(result, status=status.HTTP_200_OK)
 

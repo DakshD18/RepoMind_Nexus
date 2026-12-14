@@ -28,6 +28,7 @@ import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import MemoryIcon from '@mui/icons-material/Memory';
 import FlashOnOutlinedIcon from '@mui/icons-material/FlashOnOutlined';
 import PsychologyOutlinedIcon from '@mui/icons-material/PsychologyOutlined';
+import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import HealthAndSafetyOutlinedIcon from '@mui/icons-material/HealthAndSafetyOutlined';
 import TimelineOutlinedIcon from '@mui/icons-material/TimelineOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
@@ -122,6 +123,12 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
       text: 'Agent Investigation',
       icon: <PsychologyOutlinedIcon fontSize="small" />,
       path: currentRepoId ? `/repository/${currentRepoId}/investigate` : undefined,
+      soon: !currentRepoId,
+    },
+    {
+      text: 'PR Review',
+      icon: <ShieldOutlinedIcon fontSize="small" />,
+      path: currentRepoId ? `/repository/${currentRepoId}/pr-review` : undefined,
       soon: !currentRepoId,
     },
     {
@@ -454,9 +461,9 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                 ml: 'auto',
                 height: 18,
                 fontSize: '0.625rem',
-                color: '#ffd21f',
-                background: 'rgba(255, 210, 31, 0.12)',
-                border: '1px solid rgba(255, 210, 31, 0.3)',
+                color: '#38bdf8',
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
                 borderRadius: '4px',
                 fontWeight: 700,
                 '& .MuiChip-label': { px: 0.6 },
@@ -714,7 +721,8 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
           minHeight: '100vh',
           pt: '60px',
           background: '#050507',
-          backgroundImage: 'radial-gradient(ellipse at top left, rgba(255, 210, 31, 0.04) 0%, transparent 60%)',
+          backgroundImage:
+            'radial-gradient(ellipse at top left, rgba(255, 210, 31, 0.045) 0%, transparent 55%), radial-gradient(ellipse at bottom right, rgba(56, 189, 248, 0.04) 0%, transparent 55%)',
           transition: 'width 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >

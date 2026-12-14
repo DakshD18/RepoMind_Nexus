@@ -24,6 +24,7 @@ import {
 import { useParams, useNavigate } from 'react-router-dom';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import FlashOnIcon from '@mui/icons-material/FlashOn';
+import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import LayersIcon from '@mui/icons-material/Layers';
@@ -631,16 +632,16 @@ export const ImpactAnalysis: React.FC = () => {
               sx={{
                 height: 40,
                 borderRadius: '10px',
-                color: '#ffd21f',
-                borderColor: 'rgba(255, 210, 31, 0.35)',
-                background: 'rgba(255, 210, 31, 0.03)',
+                color: '#38bdf8',
+                borderColor: 'rgba(56, 189, 248, 0.38)',
+                background: 'rgba(56, 189, 248, 0.04)',
                 textTransform: 'none',
                 fontWeight: 700,
                 fontSize: '0.85rem',
                 px: 2,
                 '&:hover': {
-                  borderColor: '#ffd21f',
-                  background: 'rgba(255, 210, 31, 0.1)',
+                  borderColor: '#38bdf8',
+                  background: 'rgba(56, 189, 248, 0.12)',
                 },
               }}
             >
@@ -680,6 +681,9 @@ export const ImpactAnalysis: React.FC = () => {
                 { key: 'symbol', label: 'Symbol-Level Call Sites', icon: <CodeIcon sx={{ fontSize: 14 }} /> },
               ].map((m) => {
                 const isActive = analysisMode === m.key;
+                const useCyan = m.key !== 'single';
+                const accentHex = useCyan ? '#38bdf8' : '#ffd21f';
+                const accentBg = useCyan ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255, 210, 31, 0.12)';
                 return (
                   <Box
                     key={m.key}
@@ -692,9 +696,9 @@ export const ImpactAnalysis: React.FC = () => {
                       py: 0.5,
                       borderRadius: '8px',
                       cursor: 'pointer',
-                      background: isActive ? 'rgba(255, 210, 31, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                      border: isActive ? '1px solid #ffd21f' : '1px solid rgba(255, 255, 255, 0.08)',
-                      color: isActive ? '#ffd21f' : '#94a3b8',
+                      background: isActive ? accentBg : 'rgba(255, 255, 255, 0.03)',
+                      border: isActive ? `1px solid ${accentHex}` : '1px solid rgba(255, 255, 255, 0.08)',
+                      color: isActive ? accentHex : '#94a3b8',
                       fontSize: '0.78rem',
                       fontWeight: isActive ? 800 : 500,
                       transition: 'all 0.15s ease',
@@ -958,6 +962,40 @@ export const ImpactAnalysis: React.FC = () => {
                   ? 'Analyze Symbol Callers'
                   : 'Analyze Impact'}
               </Button>
+
+              {analysisMode === 'multi' && (
+                <Button
+                  variant="outlined"
+                  onClick={() => {
+                    const filesToAudit = selectedFiles.length > 0 ? selectedFiles : selectedFile ? [selectedFile] : [];
+                    navigate(`/repository/${id}/pr-review`, { state: { selectedFiles: filesToAudit } });
+                  }}
+                  disabled={selectedFiles.length === 0 && !selectedFile}
+                  startIcon={<ShieldOutlinedIcon />}
+                  sx={{
+                    height: 44,
+                    borderRadius: '10px',
+                    borderColor: 'rgba(56, 189, 248, 0.42)',
+                    color: '#38bdf8',
+                    fontWeight: 700,
+                    fontSize: '0.84rem',
+                    textTransform: 'none',
+                    px: 2.2,
+                    flexShrink: 0,
+                    width: { xs: '100%', md: 'auto' },
+                    '&:hover': {
+                      borderColor: '#38bdf8',
+                      background: 'rgba(56, 189, 248, 0.1)',
+                    },
+                    '&:disabled': {
+                      borderColor: 'rgba(255, 255, 255, 0.08)',
+                      color: '#64748b',
+                    },
+                  }}
+                >
+                  Run PR Audit on Selected Files
+                </Button>
+              )}
             </Box>
 
             {/* Bottom row: Suggested Files horizontal pills */}
@@ -1494,7 +1532,7 @@ export const ImpactAnalysis: React.FC = () => {
                       }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.4 }}>
-                        <AccountTreeIcon sx={{ color: '#ffd21f', fontSize: '1.35rem' }} />
+                        <AccountTreeIcon sx={{ color: '#38bdf8', fontSize: '1.35rem' }} />
                         <Box>
                           <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '1rem' }}>
                             Dependency Tree
@@ -1550,8 +1588,8 @@ export const ImpactAnalysis: React.FC = () => {
                             borderRadius: '6px',
                             fontSize: '0.78rem',
                             fontWeight: viewMode === 'graph' ? 800 : 600,
-                            background: viewMode === 'graph' ? '#ffd21f' : 'transparent',
-                            color: viewMode === 'graph' ? '#000000' : '#94a3b8',
+                            background: viewMode === 'graph' ? '#38bdf8' : 'transparent',
+                            color: viewMode === 'graph' ? '#050505' : '#94a3b8',
                             transition: 'all 0.15s ease',
                           }}
                         >

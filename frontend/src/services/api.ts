@@ -30,6 +30,9 @@ import type {
   AgentInvestigationResponse,
   MultiFileImpactResponse,
   SymbolImpactResponse,
+  PRReviewStartPayload,
+  PRReviewResumePayload,
+  PRReviewResponse,
 } from '../types';
 
 const api = axios.create({
@@ -489,6 +492,20 @@ export const getArchitectureFindings = (
   repoId: number | string
 ): Promise<ArchitectureFindingsResponse> =>
   api.get(`/repositories/${repoId}/architecture/findings/`).then((res) => res.data);
+
+// ─── Phase 6: Multi-Agent PR Review & HITL Approval ──────────────────────────
+
+export const startPRReview = (
+  repoId: number | string,
+  payload: PRReviewStartPayload
+): Promise<PRReviewResponse> =>
+  api.post(`/repositories/${repoId}/pr-review/`, payload).then((res) => res.data);
+
+export const resumePRReview = (
+  repoId: number | string,
+  payload: PRReviewResumePayload
+): Promise<PRReviewResponse> =>
+  api.post(`/repositories/${repoId}/pr-review/resume/`, payload).then((res) => res.data);
 
 export default api;
 

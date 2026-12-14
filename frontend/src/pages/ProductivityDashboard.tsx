@@ -64,7 +64,7 @@ import type {
 const YELLOW_ACCENT = '#FFD21F';
 const GREEN_ACCENT = '#10B981';
 const RED_ACCENT = '#EF4444';
-const BLUE_ACCENT = '#3B82F6';
+const BLUE_ACCENT = '#38BDF8';
 const CARD_BG = 'rgba(18, 18, 24, 0.65)';
 const CARD_BORDER = 'rgba(255, 255, 255, 0.08)';
 
@@ -801,8 +801,8 @@ export const ProductivityDashboard: React.FC = () => {
                             textTransform: 'none',
                             fontSize: '0.75rem',
                             fontWeight: 700,
-                            background: activeChartMetric === 'churn' ? YELLOW_ACCENT : 'transparent',
-                            color: activeChartMetric === 'churn' ? '#000000' : '#A1A1AA',
+                            background: activeChartMetric === 'churn' ? BLUE_ACCENT : 'transparent',
+                            color: activeChartMetric === 'churn' ? '#050505' : '#A1A1AA',
                             borderColor: CARD_BORDER,
                           }}
                         >
@@ -817,8 +817,8 @@ export const ProductivityDashboard: React.FC = () => {
                             textTransform: 'none',
                             fontSize: '0.75rem',
                             fontWeight: 700,
-                            background: activeChartMetric === 'contributors' ? YELLOW_ACCENT : 'transparent',
-                            color: activeChartMetric === 'contributors' ? '#000000' : '#A1A1AA',
+                            background: activeChartMetric === 'contributors' ? BLUE_ACCENT : 'transparent',
+                            color: activeChartMetric === 'contributors' ? '#050505' : '#A1A1AA',
                             borderColor: CARD_BORDER,
                           }}
                         >
@@ -837,8 +837,16 @@ export const ProductivityDashboard: React.FC = () => {
                         <svg width="100%" height="220" viewBox="0 0 700 220" preserveAspectRatio="none">
                           <defs>
                             <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor={YELLOW_ACCENT} stopOpacity="0.4" />
-                              <stop offset="100%" stopColor={YELLOW_ACCENT} stopOpacity="0.0" />
+                              <stop
+                                offset="0%"
+                                stopColor={activeChartMetric === 'commits' ? YELLOW_ACCENT : BLUE_ACCENT}
+                                stopOpacity="0.4"
+                              />
+                              <stop
+                                offset="100%"
+                                stopColor={activeChartMetric === 'commits' ? YELLOW_ACCENT : BLUE_ACCENT}
+                                stopOpacity="0.0"
+                              />
                             </linearGradient>
                           </defs>
 
@@ -877,7 +885,7 @@ export const ProductivityDashboard: React.FC = () => {
                               {/* Stroke line */}
                               <polyline
                                 fill="none"
-                                stroke={YELLOW_ACCENT}
+                                stroke={activeChartMetric === 'commits' ? YELLOW_ACCENT : BLUE_ACCENT}
                                 strokeWidth="2.5"
                                 points={timeline
                                   .map((p, idx) => {
@@ -934,7 +942,7 @@ export const ProductivityDashboard: React.FC = () => {
                                   cx={x}
                                   cy={y}
                                   r={isHovered ? 6 : val > 0 ? 3.5 : 2}
-                                  fill={val > 0 ? YELLOW_ACCENT : '#737373'}
+                                  fill={val > 0 ? (activeChartMetric === 'commits' ? YELLOW_ACCENT : BLUE_ACCENT) : '#737373'}
                                   stroke="#07070a"
                                   strokeWidth="2"
                                 />

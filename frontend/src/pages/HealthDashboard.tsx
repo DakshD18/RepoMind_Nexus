@@ -893,7 +893,7 @@ export const HealthDashboard: React.FC = () => {
                 {/* Left: AI Diagnosis */}
                 <Box>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 1.5 }}>
-                    <AutoAwesomeIcon sx={{ color: '#FFD21F', fontSize: '1.25rem' }} />
+                    <AutoAwesomeIcon sx={{ color: '#38BDF8', fontSize: '1.25rem' }} />
                     <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '0.95rem' }}>
                       AI Maintainability Diagnosis & Action Plan
                     </Typography>
@@ -902,9 +902,9 @@ export const HealthDashboard: React.FC = () => {
                         px: 1,
                         py: 0.2,
                         borderRadius: '6px',
-                        background: 'rgba(255, 210, 31, 0.15)',
-                        border: '1px solid rgba(255, 210, 31, 0.35)',
-                        color: '#FFD21F',
+                        background: 'rgba(56, 189, 248, 0.14)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                        color: '#38BDF8',
                         fontSize: '0.68rem',
                         fontWeight: 800,
                       }}
@@ -973,12 +973,12 @@ export const HealthDashboard: React.FC = () => {
                   onClick={() => setActiveTab(1)}
                   startIcon={<InsertDriveFileOutlinedIcon sx={{ fontSize: '1rem' }} />}
                   sx={{
-                    color: activeTab === 1 ? '#FFD21F' : '#94a3b8',
+                    color: activeTab === 1 ? '#38BDF8' : '#94a3b8',
                     fontWeight: activeTab === 1 ? 800 : 600,
                     fontSize: '0.85rem',
                     textTransform: 'none',
                     pb: 1.2,
-                    borderBottom: activeTab === 1 ? '2px solid #FFD21F' : '2px solid transparent',
+                    borderBottom: activeTab === 1 ? '2px solid #38BDF8' : '2px solid transparent',
                     borderRadius: 0,
                     '&:hover': { color: '#ffffff', background: 'transparent' },
                   }}
@@ -991,12 +991,12 @@ export const HealthDashboard: React.FC = () => {
                   onClick={() => setActiveTab(2)}
                   startIcon={<ShowChartIcon sx={{ fontSize: '1rem' }} />}
                   sx={{
-                    color: activeTab === 2 ? '#FFD21F' : '#94a3b8',
+                    color: activeTab === 2 ? '#38BDF8' : '#94a3b8',
                     fontWeight: activeTab === 2 ? 800 : 600,
                     fontSize: '0.85rem',
                     textTransform: 'none',
                     pb: 1.2,
-                    borderBottom: activeTab === 2 ? '2px solid #FFD21F' : '2px solid transparent',
+                    borderBottom: activeTab === 2 ? '2px solid #38BDF8' : '2px solid transparent',
                     borderRadius: 0,
                     '&:hover': { color: '#ffffff', background: 'transparent' },
                   }}
@@ -1616,7 +1616,7 @@ export const HealthDashboard: React.FC = () => {
 
                         <polyline
                           fill="none"
-                          stroke="#FFD21F"
+                          stroke="#38BDF8"
                           strokeWidth="3"
                           points={trends
                             .map((t, idx) => {
@@ -1632,7 +1632,7 @@ export const HealthDashboard: React.FC = () => {
                           const y = 140 - (t.overall_score / 100) * 120;
                           return (
                             <g key={idx}>
-                              <circle cx={x} cy={y} r="5" fill="#FFD21F" stroke="#050505" strokeWidth="2" />
+                              <circle cx={x} cy={y} r="5" fill="#38BDF8" stroke="#050505" strokeWidth="2" />
                               <text x={x} y={y - 10} fill="#ffffff" fontSize="11" fontWeight="700" textAnchor="middle">
                                 {Math.round(t.overall_score)}
                               </text>

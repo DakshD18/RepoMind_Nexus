@@ -50,7 +50,8 @@ export const HeroPreviewVisual: React.FC = () => {
           left: '15%',
           right: '15%',
           bottom: '15%',
-          background: 'radial-gradient(circle, rgba(255, 210, 31, 0.16) 0%, rgba(245, 158, 11, 0.05) 45%, transparent 70%)',
+          background:
+            'radial-gradient(circle at 30% 40%, rgba(255, 210, 31, 0.16) 0%, transparent 55%), radial-gradient(circle at 75% 65%, rgba(56, 189, 248, 0.14) 0%, transparent 55%)',
           filter: 'blur(50px)',
           zIndex: 0,
           pointerEvents: 'none',
@@ -72,14 +73,14 @@ export const HeroPreviewVisual: React.FC = () => {
           borderRadius: '24px',
           background: 'rgba(18, 18, 24, 0.85)',
           backdropFilter: 'blur(12px)',
-          border: '1px solid rgba(255, 210, 31, 0.4)',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.6), 0 0 16px rgba(255, 210, 31, 0.15)',
+          border: '1px solid rgba(56, 189, 248, 0.45)',
+          boxShadow: '0 8px 24px rgba(0,0,0,0.6), 0 0 16px rgba(56, 189, 248, 0.18)',
           animation: 'floatSoft 5s ease-in-out infinite',
         }}
       >
-        <BoltIcon sx={{ color: '#ffd21f', fontSize: 16 }} />
+        <BoltIcon sx={{ color: '#38bdf8', fontSize: 16 }} />
         <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#ffffff' }}>
-          pgvector Hybrid RAG <span style={{ color: '#ffd21f' }}>&lt; 320ms</span>
+          pgvector Hybrid RAG <span style={{ color: '#38bdf8' }}>&lt; 320ms</span>
         </Typography>
       </Box>
 

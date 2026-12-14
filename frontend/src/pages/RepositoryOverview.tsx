@@ -443,7 +443,7 @@ export const RepositoryOverview: React.FC = () => {
 
             {/* Metric 2: Folders */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <FolderOutlinedIcon sx={{ color: '#FFD21F', fontSize: '1.4rem' }} />
+              <FolderOutlinedIcon sx={{ color: '#38bdf8', fontSize: '1.4rem' }} />
               <Box>
                 <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '1.35rem', lineHeight: 1.1 }}>
                   {repo.folder_count > 0 ? repo.folder_count.toLocaleString() : '83'}
@@ -456,7 +456,7 @@ export const RepositoryOverview: React.FC = () => {
 
             {/* Metric 3: Languages */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <CodeIcon sx={{ color: '#FFD21F', fontSize: '1.4rem' }} />
+              <CodeIcon sx={{ color: '#38bdf8', fontSize: '1.4rem' }} />
               <Box>
                 <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '1.35rem', lineHeight: 1.1 }}>
                   {repo.languages.length > 0 ? repo.languages.length : 7}
@@ -469,7 +469,7 @@ export const RepositoryOverview: React.FC = () => {
 
             {/* Metric 4: Branch */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <AccountTreeOutlinedIcon sx={{ color: '#FFD21F', fontSize: '1.4rem' }} />
+              <AccountTreeOutlinedIcon sx={{ color: '#38bdf8', fontSize: '1.4rem' }} />
               <Box>
                 <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '1.35rem', lineHeight: 1.1 }}>
                   {repo.branches.length || 1}
@@ -536,6 +536,8 @@ export const RepositoryOverview: React.FC = () => {
                 desc: 'Ask questions about your code, architecture, or logic.',
                 icon: ChatBubbleOutlinedIcon,
                 path: `/repository/${id}/chat`,
+                accent: '#FFD21F',
+                glow: 'rgba(255, 210, 31, 0.12)',
               },
               {
                 id: 'impact',
@@ -543,6 +545,8 @@ export const RepositoryOverview: React.FC = () => {
                 desc: 'Understand the effect of code changes and dependencies.',
                 icon: FlashOnIcon,
                 path: `/repository/${id}/impact`,
+                accent: '#38BDF8',
+                glow: 'rgba(56, 189, 248, 0.14)',
               },
               {
                 id: 'health',
@@ -550,6 +554,8 @@ export const RepositoryOverview: React.FC = () => {
                 desc: 'Check code quality, technical debt, and maintainability.',
                 icon: ShieldOutlinedIcon,
                 path: `/repository/${id}/health`,
+                accent: '#FFD21F',
+                glow: 'rgba(255, 210, 31, 0.12)',
               },
               {
                 id: 'architecture',
@@ -557,6 +563,8 @@ export const RepositoryOverview: React.FC = () => {
                 desc: 'Explore the project structure and component relationships.',
                 icon: AccountTreeOutlinedIcon,
                 path: `/repository/${id}/architecture`,
+                accent: '#38BDF8',
+                glow: 'rgba(56, 189, 248, 0.14)',
               },
             ].map((action) => {
               const IconComp = action.icon;
@@ -569,7 +577,7 @@ export const RepositoryOverview: React.FC = () => {
                   onMouseEnter={() => setHoveredAction(action.id)}
                   sx={{
                     background: '#111218',
-                    border: isSelected ? '1.5px solid #FFD21F' : '1px solid rgba(255, 255, 255, 0.08)',
+                    border: isSelected ? `1.5px solid ${action.accent}` : '1px solid rgba(255, 255, 255, 0.08)',
                     borderRadius: '16px',
                     p: 3,
                     minHeight: 180,
@@ -580,16 +588,16 @@ export const RepositoryOverview: React.FC = () => {
                     position: 'relative',
                     transition: 'all 0.2s ease',
                     boxShadow: isSelected
-                      ? '0 8px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 210, 31, 0.12)'
+                      ? `0 8px 30px rgba(0, 0, 0, 0.5), 0 0 20px ${action.glow}`
                       : '0 8px 25px rgba(0, 0, 0, 0.35)',
                     '&:hover': {
-                      borderColor: '#FFD21F',
+                      borderColor: action.accent,
                       transform: 'translateY(-2px)',
                     },
                   }}
                 >
                   <Box>
-                    <IconComp sx={{ color: '#FFD21F', fontSize: '1.6rem', mb: 2 }} />
+                    <IconComp sx={{ color: action.accent, fontSize: '1.6rem', mb: 2 }} />
                     <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '0.98rem', mb: 0.8 }}>
                       {action.title}
                     </Typography>
@@ -605,7 +613,7 @@ export const RepositoryOverview: React.FC = () => {
                         width: 32,
                         height: 32,
                         borderRadius: '8px',
-                        background: isSelected ? '#FFD21F' : 'rgba(255, 255, 255, 0.04)',
+                        background: isSelected ? action.accent : 'rgba(255, 255, 255, 0.04)',
                         border: isSelected ? 'none' : '1px solid rgba(255, 255, 255, 0.08)',
                         color: isSelected ? '#050505' : '#94a3b8',
                         display: 'flex',
@@ -707,7 +715,7 @@ export const RepositoryOverview: React.FC = () => {
                   border: '1px solid rgba(255, 255, 255, 0.05)',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
-                  '&:hover': { borderColor: 'rgba(255, 210, 31, 0.3)' },
+                  '&:hover': { borderColor: 'rgba(56, 189, 248, 0.35)' },
                 }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -716,11 +724,11 @@ export const RepositoryOverview: React.FC = () => {
                       width: 32,
                       height: 32,
                       borderRadius: '8px',
-                      background: 'rgba(255, 210, 31, 0.12)',
+                      background: 'rgba(56, 189, 248, 0.12)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#ffd21f',
+                      color: '#38bdf8',
                     }}
                   >
                     <FlashOnIcon sx={{ fontSize: '1.15rem' }} />
@@ -752,7 +760,7 @@ export const RepositoryOverview: React.FC = () => {
                   border: '1px solid rgba(255, 255, 255, 0.05)',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
-                  '&:hover': { borderColor: 'rgba(255, 210, 31, 0.3)' },
+                  '&:hover': { borderColor: 'rgba(56, 189, 248, 0.35)' },
                 }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -761,11 +769,11 @@ export const RepositoryOverview: React.FC = () => {
                       width: 32,
                       height: 32,
                       borderRadius: '8px',
-                      background: 'rgba(255, 210, 31, 0.12)',
+                      background: 'rgba(56, 189, 248, 0.12)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#ffd21f',
+                      color: '#38bdf8',
                     }}
                   >
                     <ShieldOutlinedIcon sx={{ fontSize: '1.15rem' }} />
@@ -797,7 +805,7 @@ export const RepositoryOverview: React.FC = () => {
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 0.3 }}>
-              <BarChartIcon sx={{ color: '#FFD21F', fontSize: '1.25rem' }} />
+              <BarChartIcon sx={{ color: '#38BDF8', fontSize: '1.25rem' }} />
               <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '0.98rem' }}>
                 Repository Insights
               </Typography>

@@ -73,7 +73,7 @@ const CodeBlock = ({ children, className }: { children?: React.ReactNode; classN
             borderBottom: 'none',
           }}
         >
-          <Typography sx={{ fontSize: '0.75rem', color: '#ffd21f', fontFamily: 'monospace', fontWeight: 700 }}>
+          <Typography sx={{ fontSize: '0.75rem', color: '#38bdf8', fontFamily: 'monospace', fontWeight: 700 }}>
             {match[1].toUpperCase()}
           </Typography>
           <IconButton size="small" onClick={handleCopy} sx={{ color: '#94a3b8', p: 0.3 }}>
@@ -100,9 +100,9 @@ const CodeBlock = ({ children, className }: { children?: React.ReactNode; classN
   return (
     <code
       style={{
-        background: 'rgba(255, 210, 31, 0.08)',
-        color: '#ffd21f',
-        border: '1px solid rgba(255, 210, 31, 0.25)',
+        background: 'rgba(56, 189, 248, 0.08)',
+        color: '#38bdf8',
+        border: '1px solid rgba(56, 189, 248, 0.25)',
         padding: '2px 6px',
         borderRadius: 5,
         fontSize: '0.85em',
@@ -525,7 +525,7 @@ export const AgentInvestigation: React.FC = () => {
             >
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, px: 0.5 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <LayersOutlinedIcon sx={{ fontSize: '1.1rem', color: '#ffd21f' }} />
+                  <LayersOutlinedIcon sx={{ fontSize: '1.1rem', color: '#38bdf8' }} />
                   <Typography sx={{ fontSize: '0.85rem', fontWeight: 800, color: '#ffffff' }}>
                     ReAct Execution Trace
                   </Typography>
@@ -536,8 +536,8 @@ export const AgentInvestigation: React.FC = () => {
                     label={`${response.investigation_trace.length} Steps`}
                     size="small"
                     sx={{
-                      background: 'rgba(255, 210, 31, 0.1)',
-                      color: '#ffd21f',
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      color: '#38bdf8',
                       fontWeight: 700,
                       fontSize: '0.68rem',
                       height: 20,
@@ -655,7 +655,7 @@ export const AgentInvestigation: React.FC = () => {
                       sx={{
                         fontSize: '0.7rem',
                         fontWeight: 800,
-                        color: '#ffd21f',
+                        color: '#38bdf8',
                         letterSpacing: '0.05em',
                         mb: 1.2,
                       }}

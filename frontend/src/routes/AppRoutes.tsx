@@ -10,6 +10,7 @@ import HealthDashboard from '../pages/HealthDashboard';
 import ProductivityDashboard from '../pages/ProductivityDashboard';
 import ArchitectureExplorer from '../pages/ArchitectureExplorer';
 import { AgentInvestigation } from '../pages/AgentInvestigation';
+import PRReview from '../pages/PRReview';
 import { useAuth } from '../context/AuthContext';
 
 const AppRoutes = () => {
@@ -88,6 +89,16 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute>
             <AgentInvestigation />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Phase 6 — Multi-Agent PR Review & Security Audit */}
+      <Route
+        path="/repository/:id/pr-review"
+        element={
+          <ProtectedRoute>
+            <PRReview />
           </ProtectedRoute>
         }
       />

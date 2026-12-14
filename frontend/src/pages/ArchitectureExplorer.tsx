@@ -609,13 +609,13 @@ export const ArchitectureExplorer: React.FC = () => {
                 width: 44,
                 height: 44,
                 borderRadius: '12px',
-                background: 'rgba(255, 210, 31, 0.12)',
-                border: '1px solid rgba(255, 210, 31, 0.3)',
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#ffd21f',
-                boxShadow: '0 0 20px rgba(255, 210, 31, 0.15)',
+                color: '#38bdf8',
+                boxShadow: '0 0 20px rgba(56, 189, 248, 0.15)',
               }}
             >
               <HubIcon sx={{ fontSize: '1.6rem' }} />
@@ -668,7 +668,7 @@ export const ArchitectureExplorer: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#ffd21f',
+                color: '#38bdf8',
                 flexShrink: 0,
               }}
             >
@@ -850,11 +850,11 @@ export const ArchitectureExplorer: React.FC = () => {
                 textTransform: 'none',
                 fontSize: '0.825rem',
                 fontWeight: viewMode === 'file_connections' ? 800 : 600,
-                background: viewMode === 'file_connections' ? '#ffd21f' : 'transparent',
+                background: viewMode === 'file_connections' ? '#38bdf8' : 'transparent',
                 color: viewMode === 'file_connections' ? '#050505' : '#cbd5e1',
-                boxShadow: viewMode === 'file_connections' ? '0 2px 10px rgba(255, 210, 31, 0.3)' : 'none',
+                boxShadow: viewMode === 'file_connections' ? '0 2px 10px rgba(56, 189, 248, 0.35)' : 'none',
                 '&:hover': {
-                  background: viewMode === 'file_connections' ? '#ffe033' : 'rgba(255, 255, 255, 0.04)',
+                  background: viewMode === 'file_connections' ? '#7dd3fc' : 'rgba(255, 255, 255, 0.04)',
                 },
               }}
             >
@@ -912,8 +912,8 @@ export const ArchitectureExplorer: React.FC = () => {
                   fontFamily: 'monospace',
                   fontSize: '0.8rem',
                   '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.1)' },
-                  '&:hover fieldset': { borderColor: 'rgba(255, 210, 31, 0.35)' },
-                  '&.Mui-focused fieldset': { borderColor: '#ffd21f' },
+                  '&:hover fieldset': { borderColor: 'rgba(56, 189, 248, 0.38)' },
+                  '&.Mui-focused fieldset': { borderColor: '#38bdf8' },
                 },
               }}
               slotProps={{
@@ -1665,7 +1665,7 @@ export const ArchitectureExplorer: React.FC = () => {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#ffd21f',
+                        color: '#38bdf8',
                         flexShrink: 0,
                       }}
                     >
@@ -1771,13 +1771,13 @@ export const ArchitectureExplorer: React.FC = () => {
                           cursor: 'pointer',
                           transition: 'all 0.15s ease',
                           '&:hover': {
-                            background: 'rgba(255, 210, 31, 0.08)',
-                            borderColor: 'rgba(255, 210, 31, 0.3)',
+                            background: 'rgba(56, 189, 248, 0.08)',
+                            borderColor: 'rgba(56, 189, 248, 0.35)',
                           },
                         }}
                       >
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <FolderIcon sx={{ color: '#ffd21f', fontSize: '1.05rem' }} />
+                          <FolderIcon sx={{ color: '#38bdf8', fontSize: '1.05rem' }} />
                           <Typography sx={{ color: '#ffffff', fontSize: '0.8rem', fontWeight: 600 }}>
                             {sub.name}
                           </Typography>
@@ -1820,7 +1820,7 @@ export const ArchitectureExplorer: React.FC = () => {
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
-              <AutoAwesomeIcon sx={{ color: '#ffd21f', fontSize: '1.35rem' }} />
+              <AutoAwesomeIcon sx={{ color: '#38bdf8', fontSize: '1.35rem' }} />
               <Box>
                 <Typography sx={{ color: '#ffffff', fontWeight: 800, fontSize: '1rem' }}>
                   Architecture Insights
@@ -1842,7 +1842,7 @@ export const ArchitectureExplorer: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 0.5,
-                color: '#ffd21f',
+                color: '#38bdf8',
                 fontSize: '0.825rem',
                 fontWeight: 700,
                 '&:hover': { textDecoration: 'underline' },
@@ -2002,7 +2002,7 @@ export const ArchitectureExplorer: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#ffd21f',
+                    color: '#38bdf8',
                     flexShrink: 0,
                   }}
                 >
@@ -2151,7 +2151,7 @@ export const ArchitectureExplorer: React.FC = () => {
                         setIssuesDrawerOpen(false);
                       }}
                       sx={{
-                        color: '#ffd21f',
+                        color: '#38bdf8',
                         fontSize: '0.72rem',
                         fontWeight: 600,
                         textTransform: 'none',

@@ -226,15 +226,15 @@ const SourceCard = ({ source, repository }: { source: SourceReference; repositor
         border: '1px solid rgba(255, 255, 255, 0.1)',
         transition: 'all 0.18s ease',
         '&:hover': {
-          borderColor: 'rgba(255, 210, 31, 0.45)',
+          borderColor: 'rgba(56, 189, 248, 0.5)',
           background: 'rgba(24, 24, 34, 0.95)',
         },
       }}
     >
-      <CodeIcon sx={{ fontSize: 14, color: '#ffd21f' }} />
+      <CodeIcon sx={{ fontSize: 14, color: '#38bdf8' }} />
       <Typography sx={{ fontSize: '0.725rem', color: '#e2e8f0', fontFamily: 'monospace' }}>
         {fileName}
-        {source.symbol_name && <span style={{ color: '#ffd21f', marginLeft: 4 }}>— {source.symbol_name}()</span>}
+        {source.symbol_name && <span style={{ color: '#38bdf8', marginLeft: 4 }}>— {source.symbol_name}()</span>}
         {source.start_line > 0 && (
           <span style={{ color: '#64748b', marginLeft: 4 }}>
             L{source.start_line}–{source.end_line}
@@ -304,7 +304,7 @@ const MessageBubble = ({ message, repository }: { message: ChatMessage; reposito
 
       {!isUser && message.evidence_citations && message.evidence_citations.length > 0 && (
         <Box sx={{ mt: 1.4, display: 'flex', flexWrap: 'wrap', gap: 0.8, maxWidth: { xs: '90%', md: '84%' } }}>
-          <Typography sx={{ fontSize: '0.65rem', color: '#ffd21f', width: '100%', mb: 0.2, fontWeight: 700, letterSpacing: '0.05em' }}>
+          <Typography sx={{ fontSize: '0.65rem', color: '#38bdf8', width: '100%', mb: 0.2, fontWeight: 700, letterSpacing: '0.05em' }}>
             AGENT EVIDENCE CITATIONS ({message.evidence_citations.length})
           </Typography>
           {message.evidence_citations.map((cite, idx) => (
@@ -1043,8 +1043,12 @@ export const RepositoryChat: React.FC = () => {
                     width: '100%',
                   }}
                 >
-                  {SUGGESTED_PROMPTS.map((p) => {
+                  {SUGGESTED_PROMPTS.map((p, idx) => {
                     const IconComp = p.icon;
+                    const isCyan = idx % 2 === 1;
+                    const accentHex = isCyan ? '#38bdf8' : '#FFD21F';
+                    const accentBorder = isCyan ? 'rgba(56, 189, 248, 0.45)' : 'rgba(255, 210, 31, 0.45)';
+                    const accentBg = isCyan ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255, 210, 31, 0.1)';
                     return (
                       <Card
                         key={p.title}
@@ -1061,7 +1065,7 @@ export const RepositoryChat: React.FC = () => {
                           gap: 1.5,
                           transition: 'all 0.18s ease',
                           '&:hover': {
-                            borderColor: 'rgba(255, 210, 31, 0.45)',
+                            borderColor: accentBorder,
                             background: 'rgba(255, 255, 255, 0.03)',
                             transform: 'translateY(-2px)',
                           },
@@ -1073,11 +1077,11 @@ export const RepositoryChat: React.FC = () => {
                               width: 32,
                               height: 32,
                               borderRadius: '8px',
-                              background: 'rgba(255, 210, 31, 0.1)',
+                              background: accentBg,
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              color: '#FFD21F',
+                              color: accentHex,
                               flexShrink: 0,
                               mt: 0.2,
                             }}
@@ -1106,15 +1110,15 @@ export const RepositoryChat: React.FC = () => {
                       variant="outlined"
                       onClick={handleIndex}
                       sx={{
-                        borderColor: 'rgba(255, 210, 31, 0.45)',
-                        color: '#FFD21F',
+                        borderColor: 'rgba(56, 189, 248, 0.45)',
+                        color: '#38bdf8',
                         borderRadius: '8px',
                         textTransform: 'none',
                         fontWeight: 700,
                         fontSize: '0.825rem',
                         '&:hover': {
-                          borderColor: '#FFD21F',
-                          background: 'rgba(255, 210, 31, 0.1)',
+                          borderColor: '#38bdf8',
+                          background: 'rgba(56, 189, 248, 0.1)',
                         },
                       }}
                     >

@@ -306,13 +306,13 @@ export const Dashboard: React.FC = () => {
           {/* Mini Quick Status Strip */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Chip
-              icon={<SpeedIcon sx={{ fontSize: '13px !important', color: '#ffd21f !important' }} />}
+              icon={<SpeedIcon sx={{ fontSize: '13px !important', color: '#38bdf8 !important' }} />}
               label="Hybrid RAG Engine Online"
               size="small"
               sx={{
-                background: 'rgba(255, 210, 31, 0.08)',
-                color: '#ffd21f',
-                border: '1px solid rgba(255, 210, 31, 0.3)',
+                background: 'rgba(56, 189, 248, 0.1)',
+                color: '#38bdf8',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
                 fontWeight: 600,
                 fontSize: '0.725rem',
               }}
@@ -323,9 +323,9 @@ export const Dashboard: React.FC = () => {
         {/* Top Repository Stats Cards */}
         <Grid container spacing={2.5} sx={{ mb: 4 }}>
           {[
-            { label: 'Indexed Repositories', val: `${activeIndexedCount} / ${repositories.length}`, icon: <StorageIcon sx={{ color: '#ffd21f' }} />, sub: 'Ready for AI Grounded Chat' },
-            { label: 'Total Files Parsed', val: totalFiles.toLocaleString(), icon: <AccountTreeOutlinedIcon sx={{ color: '#ffd21f' }} />, sub: 'AST & dependency mapped' },
-            { label: 'Grounding Verification', val: '100%', icon: <CheckCircleOutlinedIcon sx={{ color: '#ffd21f' }} />, sub: 'Strict citation enforcement' },
+            { label: 'Indexed Repositories', val: `${activeIndexedCount} / ${repositories.length}`, icon: <StorageIcon sx={{ color: '#ffd21f' }} />, sub: 'Ready for AI Grounded Chat', accent: 'gold' as const },
+            { label: 'Total Files Parsed', val: totalFiles.toLocaleString(), icon: <AccountTreeOutlinedIcon sx={{ color: '#38bdf8' }} />, sub: 'AST & dependency mapped', accent: 'cyan' as const },
+            { label: 'Grounding Verification', val: '100%', icon: <CheckCircleOutlinedIcon sx={{ color: '#ffd21f' }} />, sub: 'Strict citation enforcement', accent: 'gold' as const },
           ].map((stat) => (
             <Grid size={{ xs: 12, sm: 4 }} key={stat.label}>
               <Card
@@ -337,7 +337,7 @@ export const Dashboard: React.FC = () => {
                   p: 2.5,
                   transition: 'all 0.2s ease',
                   '&:hover': {
-                    borderColor: 'rgba(255, 210, 31, 0.3)',
+                    borderColor: stat.accent === 'cyan' ? 'rgba(56, 189, 248, 0.38)' : 'rgba(255, 210, 31, 0.3)',
                     background: 'rgba(22, 22, 30, 0.8)',
                   },
                 }}
@@ -346,7 +346,14 @@ export const Dashboard: React.FC = () => {
                   <Typography sx={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                     {stat.label}
                   </Typography>
-                  <Box sx={{ display: 'flex', p: 0.6, borderRadius: '8px', background: 'rgba(255, 210, 31, 0.08)' }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      p: 0.6,
+                      borderRadius: '8px',
+                      background: stat.accent === 'cyan' ? 'rgba(56, 189, 248, 0.1)' : 'rgba(255, 210, 31, 0.08)',
+                    }}
+                  >
                     {stat.icon}
                   </Box>
                 </Box>
@@ -375,7 +382,7 @@ export const Dashboard: React.FC = () => {
             boxShadow: '0 16px 45px rgba(0, 0, 0, 0.7), 0 0 30px rgba(255, 210, 31, 0.06)',
           }}
         >
-          {/* Subtle background glow circle */}
+          {/* Subtle background glow circles (Gold + Electric Cyan) */}
           <Box
             sx={{
               position: 'absolute',
@@ -388,17 +395,29 @@ export const Dashboard: React.FC = () => {
               pointerEvents: 'none',
             }}
           />
+          <Box
+            sx={{
+              position: 'absolute',
+              bottom: '-45%',
+              left: '-8%',
+              width: 340,
+              height: 340,
+              borderRadius: '50%',
+              background: 'radial-gradient(circle, rgba(56, 189, 248, 0.08) 0%, transparent 70%)',
+              pointerEvents: 'none',
+            }}
+          />
 
           <Box sx={{ position: 'relative', zIndex: 1 }}>
             {/* AI Pill Badge */}
             <Chip
-              icon={<AutoAwesomeIcon sx={{ fontSize: '13px !important', color: '#ffd21f !important' }} />}
+              icon={<AutoAwesomeIcon sx={{ fontSize: '13px !important', color: '#38bdf8 !important' }} />}
               label="AI-Powered Intelligence Pipeline"
               size="small"
               sx={{
-                background: 'rgba(255, 210, 31, 0.1)',
-                color: '#ffd21f',
-                border: '1px solid rgba(255, 210, 31, 0.3)',
+                background: 'rgba(56, 189, 248, 0.1)',
+                color: '#38bdf8',
+                border: '1px solid rgba(56, 189, 248, 0.32)',
                 fontWeight: 700,
                 fontSize: '0.725rem',
                 mb: 2,
@@ -664,9 +683,9 @@ export const Dashboard: React.FC = () => {
                     fontSize: '0.75rem',
                     transition: 'all 0.15s ease',
                     '&:hover': {
-                      background: 'rgba(255, 210, 31, 0.12)',
-                      borderColor: '#ffd21f',
-                      color: '#ffd21f',
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      borderColor: '#38bdf8',
+                      color: '#38bdf8',
                     },
                   }}
                 />
@@ -747,9 +766,9 @@ export const Dashboard: React.FC = () => {
                     px: 0.5,
                     transition: 'all 0.2s ease',
                     '&:hover': {
-                      background: 'rgba(255, 210, 31, 0.12)',
-                      borderColor: '#ffd21f',
-                      color: '#ffd21f',
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      borderColor: '#38bdf8',
+                      color: '#38bdf8',
                     },
                   }}
                 />
@@ -788,8 +807,8 @@ export const Dashboard: React.FC = () => {
                   width: { xs: 180, sm: 240 },
                   transition: 'all 0.2s ease',
                   '&:focus-within': {
-                    borderColor: '#ffd21f',
-                    boxShadow: '0 0 14px rgba(255, 210, 31, 0.15)',
+                    borderColor: '#38bdf8',
+                    boxShadow: '0 0 14px rgba(56, 189, 248, 0.18)',
                   },
                 }}
               >

@@ -137,3 +137,97 @@ export interface SymbolImpactResponse {
   passive_importers: string[];
 }
 
+// ─── Phase 6: Multi-Agent PR Review & Security Audit Types ───────────────────
+
+export type PRSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export interface SecurityFinding {
+  severity: PRSeverity;
+  category: string;
+  file_path: string;
+  symbol_name: string;
+  start_line: number;
+  end_line: number;
+  title: string;
+  description: string;
+  recommendation: string;
+}
+
+export interface AgentTraceEntry {
+  step: number;
+  agent: string;
+  node: string;
+  summary: string;
+  duration_ms: number;
+}
+
+export interface PRImpactReport {
+  target_files?: string[];
+  revision?: string;
+  summary?: {
+    target_file_count?: number;
+    total_affected_files?: number;
+    direct_dependent_count?: number;
+    transitive_dependent_count?: number;
+    convergence_hub_count?: number;
+    max_depth?: number;
+    total_repository_files?: number;
+  };
+  risk_assessment?: {
+    level?: string;
+    score?: number;
+    reasons?: string[];
+  };
+  direct_dependents?: Array<{
+    file_path: string;
+    relationship_type?: string;
+    imported_symbols?: string[];
+  }>;
+  transitive_dependents?: Array<{
+    file_path: string;
+    depth?: number;
+    via?: string;
+  }>;
+  convergence_hubs?: Array<{
+    file_path: string;
+    depth?: number;
+    impacted_by?: string[];
+    impacted_by_count?: number;
+  }>;
+  cycles_detected?: string[][];
+  warning?: string;
+}
+
+export interface PRReviewStartPayload {
+  changed_files: string[];
+  pr_title?: string;
+  pr_description?: string;
+  require_approval?: boolean;
+  max_revisions?: number;
+}
+
+export interface PRReviewResumePayload {
+  thread_id: string;
+  decision: 'approve' | 'reject';
+  feedback?: string;
+}
+
+export interface PRReviewResponse {
+  status: 'awaiting_approval' | 'completed' | 'rejected';
+  thread_id: string;
+  repository_id?: number;
+  overall_risk: PRSeverity;
+  audit_summary?: string;
+  impact_report: PRImpactReport;
+  findings: SecurityFinding[];
+  is_verified: boolean;
+  missing_evidence?: string[];
+  verifier_notes?: string;
+  revision_count?: number;
+  evidence_citations: AgentCitation[];
+  agent_trace: AgentTraceEntry[];
+  approval_status: 'pending' | 'approved' | 'rejected' | 'auto_approved' | string;
+  reviewer_feedback?: string;
+  final_report: string;
+}
+

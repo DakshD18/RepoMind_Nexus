@@ -14,7 +14,15 @@ const theme = createTheme({
       contrastText: '#050505',
     },
     secondary: {
-      main: '#E5E5E5',
+      main: '#38BDF8',
+      light: '#7DD3FC',
+      dark: '#0284C7',
+      contrastText: '#050505',
+    },
+    info: {
+      main: '#38BDF8',
+      light: '#7DD3FC',
+      dark: '#0284C7',
       contrastText: '#050505',
     },
     background: {
@@ -82,6 +90,17 @@ const theme = createTheme({
             '&:hover': {
               borderColor: '#FFD21F',
               backgroundColor: 'rgba(255, 210, 31, 0.08)',
+            },
+          },
+        },
+        {
+          props: { variant: 'outlined', color: 'info' },
+          style: {
+            borderColor: 'rgba(56, 189, 248, 0.4)',
+            color: '#38BDF8',
+            '&:hover': {
+              borderColor: '#38BDF8',
+              backgroundColor: 'rgba(56, 189, 248, 0.08)',
             },
           },
         },

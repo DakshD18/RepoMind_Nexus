@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 :root {
-  /* Color Palette - Premium Obsidian Carbon + Electric Gold */
+  /* Color Palette - Obsidian Carbon + Electric Gold + Electric Cyan */
   --bg-primary: #050507;
   --bg-secondary: #0a0a0e;
   --bg-tertiary: #101016;
@@ -13,6 +13,7 @@
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-muted: rgba(255, 255, 255, 0.14);
   --border-glow: rgba(255, 210, 31, 0.35);
+  --border-cyan: rgba(56, 189, 248, 0.35);
 
   --accent-gold: #ffd21f;
   --accent-gold-hover: #ffe033;
@@ -20,6 +21,12 @@
   --accent-amber: #f59e0b;
   --accent-gold-glow: rgba(255, 210, 31, 0.22);
   --accent-gold-glow-subtle: rgba(255, 210, 31, 0.08);
+
+  --accent-cyan: #38bdf8;
+  --accent-cyan-hover: #7dd3fc;
+  --accent-cyan-dark: #0284c7;
+  --accent-cyan-glow: rgba(56, 189, 248, 0.22);
+  --accent-cyan-glow-subtle: rgba(56, 189, 248, 0.08);
 
   --text-primary: #ffffff;
   --text-secondary: #e2e8f0;
