@@ -20,20 +20,12 @@ Conventional code search and standard AI chat tools retrieve isolated snippets, 
 
 ## ✨ Key Features
 
-- **Deterministic Static & Impact Analysis:** Python AST and JS/TS Tree-sitter parsers build forward/reverse dependency graphs supporting **Single-File** (reverse BFS), **Multi-File / PR Blast Radius** (multi-source BFS with convergence hub detection), and **Symbol-Level** call-site tracing.
-- **Code-Aware Hybrid RAG:** Splits source files along AST function/class boundaries (`CodeChunk`), embeds them with SentenceTransformers into PostgreSQL (`pgvector`), and combines semantic vector search, lexical retrieval, and reranking—with automatic database and disk fallbacks.
-- **Custom ReAct Investigation Agent:** Built on native `google-genai` (Gemini Function Calling) orchestrating **10 strictly read-only tools** (including AST-bounded `read_symbol`, `get_file_symbols`, `search_repository`, `get_git_history`, `get_repository_health`, and 4 impact analysis tools).
-- **3-Tier Optimization Waterfall:**
-  - **Tiered Intent Router:** Fast regex heuristics (with lightweight LLM fallback) route conversational follow-ups to a single-pass, tool-free **Conversational Fast-Path**, preserving session citations.
-  - **Revision-Aware Semantic Cache:** Caches completed investigation responses by `(repository_id, repo_revision)` using exact query hashes and cosine similarity (>= 0.92) for instant 0-LLM-call hits—automatically invalidated by a **SHA-256 content fingerprint** whenever any file changes.
-  - **ReAct Investigation Loop:** Runs multi-turn `Reason → Act → Observe` investigations with duplicate-call skipping, 8,000-char observation compaction, model capacity fallbacks, server-side citation harvesting, and forced evidence synthesis on iteration caps.
-- **Multi-Agent PR Review & Security Audit (LangGraph + LangChain):** A stateful 3-agent `StateGraph` (**Diff & Impact Analyst → Security & Bug Reviewer → Citation Verifier**) featuring Pydantic structured outputs, conditional self-correction loops when proof is missing, `InMemorySaver` checkpointing, and a **Human-in-the-Loop (HITL)** `interrupt()` / `Command(resume=...)` approval gate.
-- **Zero-Trust Security & Sandboxing:** Server-side tenant isolation stripping LLM-supplied user/repo IDs, `../` path traversal blocking, sensitive file denylists (`.env`, `.git`, `.pem`, `.key`, `.db`), strictly read-only tool execution, and indirect prompt injection defenses.
-- **Unified Developer Workspace (React + TypeScript):**
-  - **Universal Chat** with a **Deep Agent Mode** toggle and inline trace/citation accordions.
-  - **Split-Pane Deep Investigation Hub** with preset audit templates, iteration controls, live step timelines, clickable `file:Lstart-Lend` citation badges, and Markdown export.
-  - **Interactive Impact Analysis** with one-click deep links into both the Investigation Hub and PR Review workspace.
-  - **PR Review & HITL Approval UI** with a 5-stage multi-agent stepper, severity-coded findings, Approve/Reject review controls, and downloadable Markdown audit reports.
+- **Static & Impact Analysis:** Python AST and JS/TS Tree-sitter dependency graphs for single-file, multi-file/PR blast radius (with convergence hubs), and symbol-level call tracing.
+- **Code-Aware Hybrid RAG:** AST-bounded code chunking (`SentenceTransformers` + `pgvector`) combining vector search, lexical matching, reranking, and DB/disk fallbacks.
+- **Custom ReAct Agent (10 Read-Only Tools):** Native `google-genai` loop with AST-bounded `read_symbol`, server-side citation harvesting, 8k-char observation compaction, and forced synthesis on iteration caps.
+- **Intent Router & Revision-Aware Cache:** Routes chat follow-ups to a 1-call conversational fast-path and serves repeated queries from a SHA-256 revision-invalidated semantic cache (cosine >= 0.92, 0 LLM calls).
+- **Multi-Agent PR Review (LangGraph + LangChain):** 3-agent `StateGraph` (**Diff & Impact → Security Reviewer → Citation Verifier**) with Pydantic structured outputs, self-correction loops, checkpointing, and Human-in-the-Loop (HITL) approve/reject gates.
+- **Zero-Trust Security & Workspace UI:** Server-side tenant isolation, `../` and secret-file blocking (`.env`, `.git`, keys), and a React + TypeScript UI featuring Universal Chat, Split-Pane Investigation Hub, Impact Graphs, and PR Review workflows.
 
 ---
 
@@ -100,7 +92,6 @@ Changed Files + PR Context
 | **Retrieval & Caching** | Code-Aware Hybrid RAG, SentenceTransformers, `pgvector`, Revision-Aware Semantic Cache |
 | **Static Analysis & Git** | Python AST, Tree-sitter (JS/TS), Network/BFS Impact Engine, GitPython |
 | **Database** | PostgreSQL (`pgvector`) / SQLite |
-| **Quality & Testing** | Django Automated Test Suite (92 deterministic unit/API/HITL tests), TypeScript strict builds |
 
 ---
 
