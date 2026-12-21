@@ -11,6 +11,8 @@ All RAG logic lives in rag.services. Views only handle:
 import logging
 import threading
 
+from django.conf import settings
+from django.db import transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -66,15 +68,24 @@ class IndexRepositoryView(APIView):
                 status=status.HTTP_202_ACCEPTED,
             )
 
-        # Run indexing in a background thread so the request returns immediately
-        def run_index():
-            try:
-                index_repository(repo)
-            except Exception as exc:
-                logger.error('Background indexing failed for repo %d: %s', repo.id, exc)
+        if getattr(settings, 'USE_ASYNC_INDEXING', False):
+            from repositories.tasks import index_repository_task
 
-        thread = threading.Thread(target=run_index, daemon=True)
-        thread.start()
+            repo.index_status = 'indexing'
+            repo.index_error = ''
+            repo.save(update_fields=['index_status', 'index_error', 'updated_at'])
+            repo_id = repo.id
+            transaction.on_commit(lambda: index_repository_task.delay(repo_id))
+        else:
+            # Run indexing in a background thread so the request returns immediately
+            def run_index():
+                try:
+                    index_repository(repo)
+                except Exception as exc:
+                    logger.error('Background indexing failed for repo %d: %s', repo.id, exc)
+
+            thread = threading.Thread(target=run_index, daemon=True)
+            thread.start()
 
         return Response(
             {

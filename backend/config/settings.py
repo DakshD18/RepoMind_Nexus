@@ -6,6 +6,7 @@ from pathlib import Path
 from datetime import timedelta
 import os
 import re
+import sys
 import warnings
 from urllib.parse import quote, unquote
 import dj_database_url
@@ -121,12 +122,16 @@ _DB_NAME = os.getenv('DB_NAME', '')
 if DATABASE_URL:
     try:
         sanitized_db_url = _sanitize_database_url(DATABASE_URL)
+        _is_local_db = bool(
+            re.search(r'@(localhost|127\.0\.0\.1|db)(:|/|$)', sanitized_db_url)
+        ) or 'sslmode=disable' in sanitized_db_url.lower()
+        _ssl_require = os.getenv('DB_SSL_REQUIRE', 'False' if _is_local_db else 'True').lower() == 'true'
         DATABASES = {
             'default': dj_database_url.config(
                 default=sanitized_db_url,
                 conn_max_age=600,
                 conn_health_checks=True,
-                ssl_require=True,
+                ssl_require=_ssl_require,
             )
         }
     except Exception as e:
@@ -163,13 +168,42 @@ else:
         }
     }
 
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'repomind-cache',
-        'TIMEOUT': 3600,
+REDIS_CACHE_URL = os.getenv('REDIS_CACHE_URL', '').strip()
+_RUNNING_TESTS = 'test' in sys.argv
+
+if REDIS_CACHE_URL and not _RUNNING_TESTS:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django_redis.cache.RedisCache',
+            'LOCATION': REDIS_CACHE_URL,
+            'TIMEOUT': 3600,
+            'OPTIONS': {
+                'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+                'IGNORE_EXCEPTIONS': True,
+            },
+        }
     }
-}
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'repomind-cache',
+            'TIMEOUT': 3600,
+        }
+    }
+
+# Celery / Redis Async Task Queue (Phase 7A)
+CELERY_BROKER_URL = os.getenv('REDIS_BROKER_URL', 'redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = os.getenv('REDIS_RESULT_URL', 'redis://localhost:6379/1')
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_TASK_SOFT_TIME_LIMIT = 300
+CELERY_TASK_TIME_LIMIT = 360
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_ALWAYS_EAGER = os.getenv('CELERY_TASK_ALWAYS_EAGER', 'False').lower() == 'true'
+USE_ASYNC_INDEXING = os.getenv('USE_ASYNC_INDEXING', 'False').lower() == 'true'
 
 
 # Django REST Framework

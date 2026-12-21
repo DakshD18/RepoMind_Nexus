@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   Box,
   Container,
@@ -39,6 +39,7 @@ import toast from 'react-hot-toast';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import {
   getDashboardRepository,
+  getRepositoryStatus,
   indexRepository,
   getRepoHealth,
   getArchitectureOverview,
@@ -88,6 +89,18 @@ export const RepositoryOverview: React.FC = () => {
 
   // Memory Drawer state
   const [memoryDrawerOpen, setMemoryDrawerOpen] = useState<boolean>(false);
+  const pollTimerRef = useRef<number | null>(null);
+
+  const stopPolling = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      window.clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => stopPolling();
+  }, [stopPolling]);
 
   // ─── 1. Load Repository Data, Health, and Architecture ───────────────────────
   const fetchRepoData = useCallback(async () => {
@@ -124,29 +137,73 @@ export const RepositoryOverview: React.FC = () => {
     fetchRepoData();
   }, [fetchRepoData]);
 
+  // Poll lightweight status endpoint automatically while repo is indexing/pending
+  const shouldAutoPoll =
+    repo?.status === 'indexing' ||
+    repo?.status === 'PENDING' ||
+    repo?.status === 'PROCESSING' ||
+    repo?.index_status === 'indexing';
+
+  useEffect(() => {
+    if (!repo || !shouldAutoPoll || pollTimerRef.current !== null) return;
+    let cancelled = false;
+    const repoId = repo.id;
+
+    pollTimerRef.current = window.setInterval(async () => {
+      try {
+        const st = await getRepositoryStatus(repoId);
+        if (cancelled) return;
+        const statusTerminal =
+          st.status === 'SUCCESS' ||
+          st.status === 'ready' ||
+          st.status === 'FAILED' ||
+          st.status === 'failed';
+        const indexTerminal = st.index_status !== 'indexing';
+        if (statusTerminal && indexTerminal) {
+          stopPolling();
+          setIsIndexing(false);
+          const refreshed = await getDashboardRepository(repoId);
+          if (!cancelled) setRepo(refreshed);
+        }
+      } catch {
+        stopPolling();
+        setIsIndexing(false);
+      }
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      stopPolling();
+    };
+  }, [repo?.id, shouldAutoPoll, stopPolling]);
+
   // ─── 2. Index & Analyze Workflow ───────────────────────────────────────────
   const handleIndex = async () => {
     if (!repo || isIndexing) return;
     setIsIndexing(true);
+    stopPolling();
     const toastId = toast.loading('Indexing repository for AI intelligence...');
     try {
       await indexRepository(repo.id);
-      // Poll until indexed
-      const poll = setInterval(async () => {
+      setRepo((prev) => (prev ? { ...prev, index_status: 'indexing' } : prev));
+      pollTimerRef.current = window.setInterval(async () => {
         try {
-          const updated = await getDashboardRepository(repo.id);
-          setRepo(updated);
-          if (updated.is_indexed || updated.index_status === 'indexed') {
-            clearInterval(poll);
+          const st = await getRepositoryStatus(repo.id);
+          if (st.is_indexed || st.index_status === 'indexed' || st.status === 'ready') {
+            stopPolling();
+            const updated = await getDashboardRepository(repo.id);
+            setRepo(updated);
             setIsIndexing(false);
             toast.success('Repository indexed! AI intelligence is now active.', { id: toastId });
-          } else if (updated.index_status === 'failed') {
-            clearInterval(poll);
+          } else if (st.index_status === 'failed' || st.status === 'failed' || st.status === 'FAILED') {
+            stopPolling();
+            const updated = await getDashboardRepository(repo.id);
+            setRepo(updated);
             setIsIndexing(false);
             toast.error('Indexing failed. Please try again.', { id: toastId });
           }
         } catch {
-          clearInterval(poll);
+          stopPolling();
           setIsIndexing(false);
         }
       }, 3000);

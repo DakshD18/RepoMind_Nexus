@@ -2,7 +2,41 @@
 Agent Semantic Cache Database Models (Phase 5.5).
 """
 
+from django.conf import settings
 from django.db import models
+
+
+class PRReviewThread(models.Model):
+    """
+    Durable ownership record mapping a LangGraph PR review thread_id to its
+    authenticated (user, repository) pair across multiple workers and restarts.
+    """
+    thread_id = models.CharField(max_length=128, unique=True, db_index=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='pr_review_threads',
+    )
+    repository = models.ForeignKey(
+        'repositories.Repository',
+        on_delete=models.CASCADE,
+        related_name='pr_review_threads',
+    )
+    status = models.CharField(max_length=32, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['user', 'repository']),
+        ]
+        ordering = ['-updated_at']
+
+    def __str__(self) -> str:
+        return (
+            f"PRReviewThread(thread_id={self.thread_id}, "
+            f"user={self.user_id}, repo={self.repository_id}, status={self.status})"
+        )
 
 
 class AgentSemanticCache(models.Model):

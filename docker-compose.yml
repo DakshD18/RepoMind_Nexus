@@ -1,0 +1,88 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-repomind}
+      POSTGRES_USER: ${POSTGRES_USER:-repomind}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-repomind_secret}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-repomind} -d ${POSTGRES_DB:-repomind}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-repomind}:${POSTGRES_PASSWORD:-repomind_secret}@db:5432/${POSTGRES_DB:-repomind}
+      DB_SSL_REQUIRE: "False"
+      REDIS_BROKER_URL: redis://redis:6379/0
+      REDIS_RESULT_URL: redis://redis:6379/1
+      REDIS_CACHE_URL: redis://redis:6379/1
+      USE_ASYNC_INDEXING: "True"
+      CELERY_TASK_ALWAYS_EAGER: "False"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - cloned_repos:/app/cloned_repositories
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: celery -A config worker --loglevel=info --concurrency=2
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-repomind}:${POSTGRES_PASSWORD:-repomind_secret}@db:5432/${POSTGRES_DB:-repomind}
+      DB_SSL_REQUIRE: "False"
+      REDIS_BROKER_URL: redis://redis:6379/0
+      REDIS_RESULT_URL: redis://redis:6379/1
+      REDIS_CACHE_URL: redis://redis:6379/1
+      USE_ASYNC_INDEXING: "True"
+      CELERY_TASK_ALWAYS_EAGER: "False"
+    volumes:
+      - ./backend:/app
+      - cloned_repos:/app/cloned_repositories
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  cloned_repos:

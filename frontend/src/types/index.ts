@@ -29,7 +29,7 @@ export interface Repository {
   last_commit_date: string | null;
   description: string;
   recent_commits: Commit[];
-  status: 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
+  status: 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED' | 'indexing' | 'ready' | 'failed';
   error_message: string;
   // Phase 2 — AI Knowledge Indexing
   is_indexed: boolean;
@@ -37,6 +37,15 @@ export interface Repository {
   index_error: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface RepositoryStatusResponse {
+  repo_id: number;
+  status: Repository['status'];
+  error_message: string;
+  index_status?: '' | 'indexing' | 'indexed' | 'failed';
+  index_error?: string;
+  is_indexed?: boolean;
 }
 
 export interface AuthTokens {

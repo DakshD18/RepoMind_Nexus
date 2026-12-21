@@ -30,6 +30,9 @@ import time
 import uuid
 from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, TypedDict
 
+from urllib.parse import quote_plus
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
@@ -42,6 +45,7 @@ from pydantic import BaseModel, Field
 
 from impact.resolver import SecurityException
 from impact.tools import _resolve_authenticated_repo
+from .models import PRReviewThread
 from .tools import execute_agent_tool
 
 logger = logging.getLogger(__name__)
@@ -909,7 +913,61 @@ def finalize_report_node(state: PRReviewState) -> Dict[str, Any]:
 
 # ─── 6. Graph Construction & Checkpointer ────────────────────────────────────
 
+_POSTGRES_POOL: Optional[Any] = None
+
+
+def _is_postgres_configured() -> bool:
+    """Return True when Django is configured to use PostgreSQL or DATABASE_URL points to Postgres."""
+    engine = settings.DATABASES.get("default", {}).get("ENGINE", "")
+    if "postgresql" in engine or "postgis" in engine:
+        return True
+    db_url = os.getenv("DATABASE_URL", "").strip().lower()
+    return db_url.startswith("postgres://") or db_url.startswith("postgresql://")
+
+
+def _build_postgres_dsn() -> str:
+    """Build a psycopg connection string from DATABASE_URL or Django DATABASES['default']."""
+    db_url = os.getenv("DATABASE_URL", "").strip()
+    if db_url.lower().startswith(("postgres://", "postgresql://")):
+        return db_url
+    db_cfg = settings.DATABASES.get("default", {})
+    user = quote_plus(str(db_cfg.get("USER", "")))
+    password = quote_plus(str(db_cfg.get("PASSWORD", "")))
+    host = db_cfg.get("HOST", "localhost") or "localhost"
+    port = db_cfg.get("PORT", "5432") or "5432"
+    name = db_cfg.get("NAME", "postgres")
+    return f"postgresql://{user}:{password}@{host}:{port}/{name}"
+
+
+def get_pr_review_checkpointer() -> Any:
+    """
+    Factory returning a durable `PostgresSaver` when PostgreSQL is configured,
+    or falling back cleanly to `InMemorySaver` on SQLite / local unit tests.
+    """
+    global _POSTGRES_POOL
+
+    if _is_postgres_configured():
+        from langgraph.checkpoint.postgres import PostgresSaver
+        from psycopg_pool import ConnectionPool
+
+        dsn = _build_postgres_dsn()
+        pool = ConnectionPool(
+            conninfo=dsn,
+            max_size=10,
+            kwargs={"autocommit": True, "prepare_threshold": 0},
+        )
+        checkpointer = PostgresSaver(pool)
+        checkpointer.setup()
+        _POSTGRES_POOL = pool
+        logger.info("Initialized durable LangGraph PostgresSaver checkpointer.")
+        return checkpointer
+
+    logger.debug("Using InMemorySaver checkpointer (SQLite / non-PostgreSQL backend).")
+    return InMemorySaver()
+
+
 PR_REVIEW_CHECKPOINTER = InMemorySaver()
+_USING_DURABLE_CHECKPOINTER = False
 
 
 def build_pr_review_graph(checkpointer: Optional[Any] = None):
@@ -940,6 +998,18 @@ def build_pr_review_graph(checkpointer: Optional[Any] = None):
 
 
 PR_REVIEW_GRAPH = build_pr_review_graph(PR_REVIEW_CHECKPOINTER)
+
+
+def _get_active_pr_review_graph():
+    """Lazily upgrade the module-level graph to PostgresSaver when Postgres is configured."""
+    global PR_REVIEW_CHECKPOINTER, PR_REVIEW_GRAPH, _USING_DURABLE_CHECKPOINTER
+
+    if not _USING_DURABLE_CHECKPOINTER and _is_postgres_configured():
+        PR_REVIEW_CHECKPOINTER = get_pr_review_checkpointer()
+        PR_REVIEW_GRAPH = build_pr_review_graph(PR_REVIEW_CHECKPOINTER)
+        _USING_DURABLE_CHECKPOINTER = True
+
+    return PR_REVIEW_GRAPH
 
 
 # ─── 7. Public Entry-Point Runners ───────────────────────────────────────────
@@ -1042,8 +1112,21 @@ def run_pr_review(
         }
     }
 
-    result = PR_REVIEW_GRAPH.invoke(initial_state, config=config)
-    return _format_graph_output(result, resolved_thread_id)
+    graph = _get_active_pr_review_graph()
+
+    PRReviewThread.objects.update_or_create(
+        thread_id=resolved_thread_id,
+        defaults={
+            "user": user,
+            "repository_id": int(repository_id),
+            "status": "pending",
+        },
+    )
+
+    result = graph.invoke(initial_state, config=config)
+    formatted = _format_graph_output(result, resolved_thread_id)
+    PRReviewThread.objects.filter(thread_id=resolved_thread_id).update(status=formatted["status"])
+    return formatted
 
 
 def resume_pr_review(
@@ -1057,7 +1140,7 @@ def resume_pr_review(
 ) -> Dict[str, Any]:
     """
     Resume an interrupted PR Review workflow via `Command(resume=...)` after validating
-    both repository ownership and thread ownership.
+    both repository ownership and durable thread ownership across workers/restarts.
     """
     _resolve_authenticated_repo(user, repository_id)
 
@@ -1069,6 +1152,14 @@ def resume_pr_review(
     if norm_decision not in ("approve", "reject"):
         raise ValueError('Decision must be either "approve" or "reject".')
 
+    # Multi-worker durable ownership check stored in DB (survives restarts/workers)
+    thread_record = PRReviewThread.objects.filter(thread_id=clean_thread_id).first()
+    if thread_record is not None:
+        if thread_record.user_id != user.id or thread_record.repository_id != int(repository_id):
+            raise PermissionError(
+                "You are not authorized to resume this PR review thread."
+            )
+
     config: RunnableConfig = {
         "configurable": {
             "thread_id": clean_thread_id,
@@ -1078,7 +1169,8 @@ def resume_pr_review(
         }
     }
 
-    snapshot = PR_REVIEW_GRAPH.get_state(config)
+    graph = _get_active_pr_review_graph()
+    snapshot = graph.get_state(config)
     saved_values = getattr(snapshot, "values", None) or {}
     if not saved_values:
         raise ValueError(f"No PR review session found for thread_id '{clean_thread_id}'.")
@@ -1091,8 +1183,10 @@ def resume_pr_review(
     if not getattr(snapshot, "next", None):
         raise ValueError(f"PR review thread '{clean_thread_id}' is already completed and not awaiting approval.")
 
-    result = PR_REVIEW_GRAPH.invoke(
+    result = graph.invoke(
         Command(resume={"decision": norm_decision, "feedback": str(feedback or "").strip()}),
         config=config,
     )
-    return _format_graph_output(result, clean_thread_id)
+    formatted = _format_graph_output(result, clean_thread_id)
+    PRReviewThread.objects.filter(thread_id=clean_thread_id).update(status=formatted["status"])
+    return formatted

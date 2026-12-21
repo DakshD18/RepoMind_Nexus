@@ -48,7 +48,7 @@ import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { AnalysisLoading } from '../components/AnalysisLoading';
 import { useAuth } from '../context/AuthContext';
-import { analyseRepository, getRepositories, deleteRepository } from '../services/api';
+import { analyseRepository, getRepositories, getRepositoryStatus, deleteRepository } from '../services/api';
 import type { Repository } from '../types';
 
 const schema = z.object({
@@ -71,7 +71,7 @@ const POPULAR_REPOS = [
 ];
 
 const StatusBadge = ({ status }: { status: Repository['status'] }) => {
-  if (status === 'SUCCESS') {
+  if (status === 'SUCCESS' || status === 'ready') {
     return (
       <Chip
         icon={<CheckCircleOutlinedIcon sx={{ fontSize: '13px !important', color: '#ffd21f !important' }} />}
@@ -88,7 +88,7 @@ const StatusBadge = ({ status }: { status: Repository['status'] }) => {
       />
     );
   }
-  if (status === 'PROCESSING' || status === 'PENDING') {
+  if (status === 'PROCESSING' || status === 'PENDING' || status === 'indexing') {
     return (
       <Chip
         icon={<CircularProgress size={11} sx={{ color: '#ffd21f !important' }} />}
@@ -179,6 +179,70 @@ export const Dashboard: React.FC = () => {
     fetchRepositories();
   }, []);
 
+  // Poll repositories currently in indexing/pending state every 3s
+  const pendingRepoIds = repositories
+    .filter(
+      (r) =>
+        r.status === 'indexing' ||
+        r.status === 'PENDING' ||
+        r.status === 'PROCESSING' ||
+        r.index_status === 'indexing'
+    )
+    .map((r) => r.id)
+    .sort((a, b) => a - b)
+    .join(',');
+
+  useEffect(() => {
+    if (!pendingRepoIds) return;
+    const ids = pendingRepoIds.split(',').map(Number);
+    let cancelled = false;
+
+    const timer = window.setInterval(async () => {
+      let shouldRefreshList = false;
+      await Promise.all(
+        ids.map(async (repoId) => {
+          try {
+            const st = await getRepositoryStatus(repoId);
+            if (cancelled) return;
+            const isDone =
+              st.status === 'SUCCESS' ||
+              st.status === 'ready' ||
+              st.status === 'FAILED' ||
+              st.status === 'failed';
+            const indexDone = st.index_status !== 'indexing';
+            if (isDone && indexDone) {
+              shouldRefreshList = true;
+            } else {
+              setRepositories((prev) =>
+                prev.map((r) =>
+                  r.id === repoId
+                    ? {
+                        ...r,
+                        status: st.status,
+                        error_message: st.error_message,
+                        index_status: st.index_status ?? r.index_status,
+                        is_indexed: st.is_indexed ?? r.is_indexed,
+                      }
+                    : r
+                )
+              );
+            }
+          } catch {
+            // Transient poll failure; retry on next tick
+          }
+        })
+      );
+      if (!cancelled && shouldRefreshList) {
+        fetchRepositories();
+      }
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [pendingRepoIds]);
+
   useEffect(() => {
     if (savedToken) {
       setValue('token', savedToken);
@@ -208,7 +272,11 @@ export const Dashboard: React.FC = () => {
       }
 
       const repo = await analyseRepository(data.url, activeToken);
-      toast.success(`Successfully analysed ${repo.owner}/${repo.name}!`);
+      if (repo.status === 'indexing' || repo.status === 'PENDING' || repo.status === 'PROCESSING') {
+        toast.success(`Queued ${repo.owner}/${repo.name} for background indexing.`);
+      } else {
+        toast.success(`Successfully analysed ${repo.owner}/${repo.name}!`);
+      }
       setValue('url', '');
       await fetchRepositories();
       navigate(`/repository/${repo.id}`);

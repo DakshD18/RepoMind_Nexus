@@ -1,5 +1,10 @@
 from django.urls import path, include
-from .views import AnalyseRepositoryView, RepositoryListView, RepositoryDetailView
+from .views import (
+    AnalyseRepositoryView,
+    RepositoryListView,
+    RepositoryDetailView,
+    RepositoryStatusView,
+)
 from .chat_views import (
     IndexRepositoryView,
     ChatView,
@@ -12,6 +17,7 @@ urlpatterns = [
     path('analyse/', AnalyseRepositoryView.as_view(), name='analyse-repository'),
     path('', RepositoryListView.as_view(), name='repository-list'),
     path('<int:pk>/', RepositoryDetailView.as_view(), name='repository-detail'),
+    path('<int:pk>/status/', RepositoryStatusView.as_view(), name='repository-status'),
 
     # Phase 2 — AI Indexing & Chat
     path('<int:pk>/index/', IndexRepositoryView.as_view(), name='index-repository'),

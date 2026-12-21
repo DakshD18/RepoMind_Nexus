@@ -5,6 +5,7 @@ Repository Views — Handles analysis submission and repository retrieval.
 import os
 from pathlib import Path
 from django.conf import settings
+from django.db import transaction
 from django.utils.dateparse import parse_datetime
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -13,6 +14,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from .models import Repository
 from .serializers import RepositorySerializer, AnalyseRepositorySerializer
+from .tasks import index_repository_task
 from parser.services import clone_repository, extract_metadata
 
 
@@ -56,6 +58,20 @@ class AnalyseRepositoryView(APIView):
             name=name,
             status=Repository.Status.PENDING,
         )
+
+        # Async Celery path (skip when a private PAT is passed so secrets never hit broker/DB)
+        if getattr(settings, 'USE_ASYNC_INDEXING', False) and not token:
+            repo_record.status = 'indexing'
+            repo_record.index_status = 'indexing'
+            repo_record.save(update_fields=['status', 'index_status', 'updated_at'])
+
+            repo_id = repo_record.id
+            transaction.on_commit(lambda: index_repository_task.delay(repo_id))
+
+            payload = RepositorySerializer(repo_record).data
+            payload['repo_id'] = repo_id
+            payload['status'] = 'indexing'
+            return Response(payload, status=status.HTTP_202_ACCEPTED)
 
         # Set target clone directory
         target_dir = str(settings.CLONED_REPOS_DIR / f"{owner}_{name}_{repo_record.id}")
@@ -153,3 +169,32 @@ class RepositoryDetailView(APIView):
             )
         repo.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RepositoryStatusView(APIView):
+    """
+    GET /api/repositories/<int:pk>/status/
+    Lightweight authenticated endpoint returning clone/indexing progress
+    for a repository belonging to the current user.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        try:
+            repo = Repository.objects.get(pk=pk, user=request.user)
+        except Repository.DoesNotExist:
+            return Response(
+                {'error': 'Repository not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        return Response(
+            {
+                'repo_id': repo.id,
+                'status': repo.status,
+                'error_message': repo.error_message,
+                'index_status': repo.index_status,
+                'index_error': repo.index_error,
+                'is_indexed': repo.is_indexed,
+            },
+            status=status.HTTP_200_OK,
+        )

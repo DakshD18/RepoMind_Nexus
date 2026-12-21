@@ -5,22 +5,26 @@ Multi-Agent PR Review & Security Audit Workflow (LangGraph + LangChain + DRF).
 
 import json
 import shutil
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import git
 from django.contrib.auth.models import User
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from langgraph.checkpoint.memory import InMemorySaver
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from impact.resolver import SecurityException
 from repositories.models import Repository
+from agent.models import PRReviewThread
 from agent.pr_review_graph import (
     SecurityAuditOutput,
     SecurityFinding,
     VerificationResult,
+    build_pr_review_graph,
     build_pr_review_tools,
+    get_pr_review_checkpointer,
     resume_pr_review,
     run_pr_review,
 )
@@ -549,3 +553,88 @@ class PRReviewGraphTests(TestCase):
             self.assertEqual(resume_resp.data["approval_status"], "approved")
             self.assertEqual(resume_resp.data["reviewer_feedback"], "Approved via REST API.")
             self.assertIn("Approved via REST API.", resume_resp.data["final_report"])
+
+    def test_get_pr_review_checkpointer_selects_backend_and_enforces_db_thread_ownership(self):
+        # 1. On SQLite without DATABASE_URL -> returns InMemorySaver
+        with override_settings(DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}), \
+             patch.dict("os.environ", {"DATABASE_URL": ""}, clear=False):
+            saver = get_pr_review_checkpointer()
+            self.assertIsInstance(saver, InMemorySaver)
+
+        # 2. When PostgreSQL is configured -> initializes PostgresSaver via ConnectionPool and calls setup()
+        fake_pool = MagicMock()
+        fake_pg_saver = MagicMock()
+        with override_settings(
+            DATABASES={
+                "default": {
+                    "ENGINE": "django.db.backends.postgresql",
+                    "NAME": "repomind",
+                    "USER": "repomind",
+                    "PASSWORD": "pw",
+                    "HOST": "db",
+                    "PORT": "5432",
+                }
+            }
+        ), \
+             patch("psycopg_pool.ConnectionPool", return_value=fake_pool) as mock_pool_cls, \
+             patch("langgraph.checkpoint.postgres.PostgresSaver", return_value=fake_pg_saver) as mock_saver_cls:
+            pg_checkpointer = get_pr_review_checkpointer()
+
+        self.assertIs(pg_checkpointer, fake_pg_saver)
+        mock_pool_cls.assert_called_once()
+        pool_kwargs = mock_pool_cls.call_args.kwargs
+        self.assertEqual(pool_kwargs["kwargs"], {"autocommit": True, "prepare_threshold": 0})
+        mock_saver_cls.assert_called_once_with(fake_pool)
+        fake_pg_saver.setup.assert_called_once()
+
+        # 3. Cross-worker / restart ownership isolation: even after wiping in-memory graph state,
+        #    User B cannot resume User A's thread_id because ownership is persisted in PRReviewThread.
+        finding = self._build_default_finding()
+        security_llm = _ChatModelStub(
+            lambda idx, msgs, schema: SecurityAuditOutput(
+                overall_risk="high",
+                summary="High risk finding.",
+                findings=[finding],
+            )
+        )
+        verifier_llm = _ChatModelStub(
+            lambda idx, msgs, schema: VerificationResult(
+                is_verified=True,
+                verified_findings=[finding],
+                missing_evidence=[],
+                verifier_notes="Verified.",
+            )
+        )
+
+        paused = run_pr_review(
+            user=self.user1,
+            repository_id=self.repo.id,
+            changed_files=["core/auth.py"],
+            require_approval=True,
+            security_llm=security_llm,
+            verifier_llm=verifier_llm,
+        )
+        thread_id = paused["thread_id"]
+        self.assertTrue(PRReviewThread.objects.filter(thread_id=thread_id, user=self.user1, repository=self.repo).exists())
+
+        user2_repo = Repository.objects.create(
+            name="worker2-repo",
+            owner="otherorg",
+            url="https://github.com/otherorg/worker2-repo",
+            user=self.user2,
+        )
+        user2_dir = settings.CLONED_REPOS_DIR / f"{user2_repo.owner}_{user2_repo.name}_{user2_repo.id}"
+        user2_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            fresh_graph = build_pr_review_graph(InMemorySaver())
+            with patch("agent.pr_review_graph.PR_REVIEW_GRAPH", fresh_graph), \
+                 patch("agent.pr_review_graph._get_active_pr_review_graph", return_value=fresh_graph):
+                with self.assertRaises(PermissionError):
+                    resume_pr_review(
+                        user=self.user2,
+                        repository_id=user2_repo.id,
+                        thread_id=thread_id,
+                        decision="approve",
+                    )
+        finally:
+            shutil.rmtree(user2_dir, ignore_errors=True)

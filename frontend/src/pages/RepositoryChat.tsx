@@ -47,6 +47,7 @@ import type { Repository, ChatSession, ChatMessage, SourceReference, ChatRespons
 import { AgentTraceTimeline, CitationBadge, AgentModeToggle } from '../components/agent';
 import {
   getRepository,
+  getRepositoryStatus,
   getChatSessions,
   getChatSession,
   deleteChatSession,
@@ -571,22 +572,54 @@ export const RepositoryChat: React.FC = () => {
     }
   };
 
+  const indexPollRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (indexPollRef.current !== null) {
+        window.clearInterval(indexPollRef.current);
+        indexPollRef.current = null;
+      }
+    };
+  }, []);
+
   const handleIndex = async () => {
     setIndexing(true);
+    if (indexPollRef.current !== null) {
+      window.clearInterval(indexPollRef.current);
+      indexPollRef.current = null;
+    }
     try {
       await indexRepository(repoId);
       setRepository((prev) => (prev ? { ...prev, index_status: 'indexing' } : prev));
-      const poll = setInterval(async () => {
-        const updated = await getRepository(repoId);
-        setRepository(updated);
-        if (updated.is_indexed) {
-          clearInterval(poll);
+      indexPollRef.current = window.setInterval(async () => {
+        try {
+          const st = await getRepositoryStatus(repoId);
+          if (st.is_indexed || st.index_status === 'indexed' || st.status === 'ready') {
+            if (indexPollRef.current !== null) {
+              window.clearInterval(indexPollRef.current);
+              indexPollRef.current = null;
+            }
+            const updated = await getRepository(repoId);
+            setRepository(updated);
+            setIndexing(false);
+            setError(null);
+          } else if (st.index_status === 'failed' || st.status === 'failed' || st.status === 'FAILED') {
+            if (indexPollRef.current !== null) {
+              window.clearInterval(indexPollRef.current);
+              indexPollRef.current = null;
+            }
+            const updated = await getRepository(repoId);
+            setRepository(updated);
+            setIndexing(false);
+            setError(`Indexing failed: ${st.index_error || st.error_message || updated.index_error}`);
+          }
+        } catch {
+          if (indexPollRef.current !== null) {
+            window.clearInterval(indexPollRef.current);
+            indexPollRef.current = null;
+          }
           setIndexing(false);
-          setError(null);
-        } else if (updated.index_status === 'failed') {
-          clearInterval(poll);
-          setIndexing(false);
-          setError(`Indexing failed: ${updated.index_error}`);
         }
       }, 3000);
     } catch {

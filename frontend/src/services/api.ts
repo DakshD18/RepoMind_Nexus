@@ -2,6 +2,7 @@ import axios from 'axios';
 import type {
   AuthResponse,
   Repository,
+  RepositoryStatusResponse,
   ChatSession,
   ChatResponse,
   IndexResponse,
@@ -199,6 +200,9 @@ export const getRepositories = (): Promise<Repository[]> =>
 
 export const getRepository = (id: number): Promise<Repository> =>
   api.get(`/repositories/${id}/`).then((res) => res.data);
+
+export const getRepositoryStatus = (repoId: number): Promise<RepositoryStatusResponse> =>
+  api.get(`/repositories/${repoId}/status/`).then((res) => res.data);
 
 // Dashboard endpoint
 export const getDashboardRepository = (id: number): Promise<Repository> =>
