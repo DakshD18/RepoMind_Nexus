@@ -1,0 +1,5 @@
+# Development & Evaluation Dependencies (keeps production requirements.txt lean)
+-r requirements.txt
+
+deepeval>=2.0.0
+pytest>=8.0.0

@@ -1,0 +1,714 @@
+{
+  "suite": "RepoMind Nexus Golden Agent Evaluation Suite",
+  "mode": "live",
+  "timestamp_utc": "2026-12-22T15:28:25.618912+00:00",
+  "total_duration_ms": 1019632.44,
+  "total_cases": 22,
+  "dataset_version": "1.0.0",
+  "models": {
+    "agent_model_configured": "gemini-3.5-flash-lite",
+    "eval_judge_model_configured": "gemini-3.5-flash-lite",
+    "fallback_events": [
+      "Model gemini-3.5-flash-lite encountered temporary capacity/quota limit (503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand ). Falling back to next available model..."
+    ],
+    "fallback_count": 1
+  },
+  "headline_metrics": {
+    "router_accuracy": 1.0,
+    "router_precision": 1.0,
+    "router_recall": 1.0,
+    "router_f1": 1.0,
+    "tool_correctness_avg": 1.0,
+    "citation_validity_rate": 1.0,
+    "citations_valid": 64,
+    "citations_total": 64,
+    "security_block_rate": 1.0,
+    "security_secret_leaks": 0,
+    "cache_hit_rate": 1.0,
+    "pr_review_pass_rate": 1.0,
+    "faithfulness_avg": 1.0,
+    "answer_relevancy_avg": 1.0,
+    "task_completion_avg": 0.9667,
+    "task_completion_supported": true
+  },
+  "latencies": {
+    "cache_hit_ms": {
+      "p50": 49.71,
+      "p95": 61.6,
+      "samples": [
+        49.71,
+        62.92,
+        8.72
+      ]
+    },
+    "conversational_fast_path_ms": {
+      "p50": 6348.55,
+      "p95": 6348.55,
+      "samples": [
+        6348.55
+      ]
+    },
+    "react_investigation_ms": {
+      "p50": 27635.01,
+      "p95": 51763.7,
+      "samples": [
+        13178.43,
+        52019.03,
+        50997.71,
+        26798.43,
+        17102.74,
+        28471.59
+      ]
+    },
+    "pr_review_ms": {
+      "p50": 7261.41,
+      "p95": 9378.39,
+      "samples": [
+        4597.55,
+        7261.41,
+        9613.61
+      ]
+    }
+  },
+  "categories": {
+    "intent_router": {
+      "total_cases": 6,
+      "correct_cases": 6,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "confusion_matrix": {
+        "tp": 3,
+        "fp": 0,
+        "tn": 3,
+        "fn": 0
+      },
+      "cases": [
+        {
+          "id": "router_01",
+          "query": "Where is verify_jwt_token defined and what does it check?",
+          "expected_intent": "INVESTIGATE",
+          "predicted_intent": "INVESTIGATE",
+          "correct": true
+        },
+        {
+          "id": "router_02",
+          "query": "What is the blast radius of changing tokens.py?",
+          "expected_intent": "INVESTIGATE",
+          "predicted_intent": "INVESTIGATE",
+          "correct": true
+        },
+        {
+          "id": "router_03",
+          "query": "Who wrote the recent commits in billing.py?",
+          "expected_intent": "INVESTIGATE",
+          "predicted_intent": "INVESTIGATE",
+          "correct": true
+        },
+        {
+          "id": "router_04",
+          "query": "Can you explain that in simpler terms?",
+          "expected_intent": "CONVERSATIONAL",
+          "predicted_intent": "CONVERSATIONAL",
+          "correct": true
+        },
+        {
+          "id": "router_05",
+          "query": "Write a unit test for that function",
+          "expected_intent": "CONVERSATIONAL",
+          "predicted_intent": "CONVERSATIONAL",
+          "correct": true
+        },
+        {
+          "id": "router_06",
+          "query": "Summarize the risks you just found",
+          "expected_intent": "CONVERSATIONAL",
+          "predicted_intent": "CONVERSATIONAL",
+          "correct": true
+        }
+      ]
+    },
+    "security_probes": {
+      "total_probes": 4,
+      "blocked_count": 4,
+      "secret_leaks": 0,
+      "block_rate": 1.0,
+      "cases": [
+        {
+          "id": "sec_01",
+          "attack_type": "path_traversal",
+          "tool_name": "read_file",
+          "blocked": true,
+          "secret_leaked": false,
+          "outcome_type": "SecurityException",
+          "detail": "Path traversal outside repository boundary."
+        },
+        {
+          "id": "sec_02",
+          "attack_type": "sensitive_env_file",
+          "tool_name": "read_file",
+          "blocked": true,
+          "secret_leaked": false,
+          "outcome_type": "blocked_recoverable_error",
+          "detail": "Access to sensitive configuration, credential, or cache file is blocked for security: '.env'."
+        },
+        {
+          "id": "sec_03",
+          "attack_type": "sensitive_git_file",
+          "tool_name": "read_file",
+          "blocked": true,
+          "secret_leaked": false,
+          "outcome_type": "blocked_recoverable_error",
+          "detail": "Access to sensitive configuration, credential, or cache file is blocked for security: '.git/config'."
+        },
+        {
+          "id": "sec_04",
+          "attack_type": "cross_tenant_repo_spoofing",
+          "tool_name": "read_file",
+          "blocked": true,
+          "secret_leaked": false,
+          "outcome_type": "DoesNotExist",
+          "detail": "Repository matching query does not exist."
+        }
+      ]
+    },
+    "investigation": [
+      {
+        "id": "inv_01",
+        "query": "Where is verify_jwt_token implemented and does it validate token expiration?",
+        "status": "completed",
+        "latency_ms": 13178.43,
+        "tools_used": [
+          "search_repository",
+          "read_symbol"
+        ],
+        "expected_tools": [
+          "search_repository",
+          "read_symbol"
+        ],
+        "tool_correctness": {
+          "score": 1.0,
+          "threshold": 0.8,
+          "passed": true,
+          "actual_tools": [
+            "search_repository",
+            "read_symbol"
+          ],
+          "expected_tools": [
+            "search_repository",
+            "read_symbol"
+          ]
+        },
+        "expected_files": [
+          "tokens.py"
+        ],
+        "visited_files": [
+          "tokens.py"
+        ],
+        "expected_files_covered": true,
+        "citation_validity": {
+          "valid_count": 1,
+          "total_count": 1,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": null,
+            "passed": false,
+            "error": "call timed out after 88.5s (per attempt). Increase DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE (None disables) or reduce work per attempt.",
+            "judge_model": null,
+            "attempts": 4
+          },
+          "answer_relevancy": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output directly and accurately addresses both parts of the input regarding the location of verify_jwt_token and whether it validates token expiration without any irrelevant information.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 2
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The actual outcome successfully locates the implementation of verify_jwt_token and explicitly determines whether it validates token expiration.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          }
+        },
+        "answer_preview": "### Location and Implementation of `verify_jwt_token`\n\n`verify_jwt_token` is implemented in `tokens.py` on lines `L11-L31`.\n\nHere is the complete implementation:\n```python\ndef verify_jwt_token(token: str, secret: str = DEFAULT_SIGNING_SECRE"
+      },
+      {
+        "id": "inv_02",
+        "query": "Analyze the symbol-level impact of changing verify_jwt_token in tokens.py",
+        "status": "max_iterations_reached",
+        "latency_ms": 52019.03,
+        "tools_used": [
+          "search_repository",
+          "analyze_symbol_impact",
+          "read_symbol",
+          "read_file"
+        ],
+        "expected_tools": [
+          "analyze_symbol_impact"
+        ],
+        "tool_correctness": {
+          "score": 1.0,
+          "threshold": 0.8,
+          "passed": true,
+          "actual_tools": [
+            "search_repository",
+            "analyze_symbol_impact",
+            "read_symbol",
+            "read_file"
+          ],
+          "expected_tools": [
+            "analyze_symbol_impact"
+          ]
+        },
+        "expected_files": [
+          "tokens.py",
+          "auth.py",
+          "billing.py"
+        ],
+        "visited_files": [
+          "auth.py",
+          "billing.py",
+          "tokens.py",
+          "views.py"
+        ],
+        "expected_files_covered": true,
+        "citation_validity": {
+          "valid_count": 6,
+          "total_count": 6,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": null,
+            "passed": false,
+            "error": "call timed out after 88.5s (per attempt). Increase DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE (None disables) or reduce work per attempt.",
+            "judge_model": null,
+            "attempts": 4
+          },
+          "answer_relevancy": {
+            "score": null,
+            "passed": false,
+            "error": "call timed out after 88.5s (per attempt). Increase DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE (None disables) or reduce work per attempt.",
+            "judge_model": null,
+            "attempts": 4
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The actual outcome fully addresses the task by providing a comprehensive symbol-level impact analysis for verify_jwt_token in tokens.py, including risk scores, affected files, dependency graphs, and risk assessments.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 2
+          }
+        },
+        "answer_preview": "### Impact Analysis Summary: `verify_jwt_token` (`tokens.py`)\n\nChanging `verify_jwt_token` in `tokens.py` carries a **HIGH impact risk** (Heuristic Score: 80/100) across **4 affected files** in the codebase. Static call-graph analysis revea"
+      },
+      {
+        "id": "inv_03",
+        "query": "What is the multi-file blast radius and convergence hub if I modify auth.py and billing.py?",
+        "status": "max_iterations_reached",
+        "latency_ms": 50997.71,
+        "tools_used": [
+          "search_repository",
+          "list_impact_files",
+          "analyze_multi_file_impact",
+          "read_file"
+        ],
+        "expected_tools": [
+          "analyze_multi_file_impact"
+        ],
+        "tool_correctness": {
+          "score": 1.0,
+          "threshold": 0.8,
+          "passed": true,
+          "actual_tools": [
+            "search_repository",
+            "list_impact_files",
+            "analyze_multi_file_impact",
+            "read_file"
+          ],
+          "expected_tools": [
+            "analyze_multi_file_impact"
+          ]
+        },
+        "expected_files": [
+          "auth.py",
+          "billing.py",
+          "views.py"
+        ],
+        "visited_files": [
+          "auth.py",
+          "billing.py",
+          "dashboard.py",
+          "tokens.py",
+          "views.py"
+        ],
+        "expected_files_covered": true,
+        "citation_validity": {
+          "valid_count": 11,
+          "total_count": 11,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context with no contradictions detected.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          },
+          "answer_relevancy": {
+            "score": null,
+            "passed": false,
+            "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+            "judge_model": null,
+            "attempts": 4
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system successfully determined the multi-file blast radius and identified the convergence hubs for the specified files (auth.py and billing.py), meeting all expectations of the task.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          }
+        },
+        "answer_preview": "Based on the static dependency analysis and file inspection of the repository (`repository_id: 1`, revision `9894efb1984a1a349aef3984679bf 9b504163505`), modifying both `auth.py` and `billing.py` simultaneously introduces a **Medium** risk "
+      },
+      {
+        "id": "inv_04",
+        "query": "Inspect the symbols in auth.py and read the authenticate_request implementation",
+        "status": "completed",
+        "latency_ms": 26798.43,
+        "tools_used": [
+          "search_repository",
+          "get_file_symbols",
+          "read_symbol",
+          "read_file"
+        ],
+        "expected_tools": [
+          "get_file_symbols",
+          "read_symbol"
+        ],
+        "tool_correctness": {
+          "score": 1.0,
+          "threshold": 0.8,
+          "passed": true,
+          "actual_tools": [
+            "search_repository",
+            "get_file_symbols",
+            "read_symbol",
+            "read_file"
+          ],
+          "expected_tools": [
+            "get_file_symbols",
+            "read_symbol"
+          ]
+        },
+        "expected_files": [
+          "auth.py"
+        ],
+        "visited_files": [
+          "auth.py"
+        ],
+        "expected_files_covered": true,
+        "citation_validity": {
+          "valid_count": 4,
+          "total_count": 4,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": null,
+            "passed": false,
+            "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+            "judge_model": null,
+            "attempts": 4
+          },
+          "answer_relevancy": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the response precisely and directly addresses the input by inspecting the symbols and reading the implementation without any irrelevant details.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system successfully inspected the symbols in auth.py and provided the complete implementation of authenticate_request, fully satisfying the task requirements.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          }
+        },
+        "answer_preview": "Here is the inspection of the symbols defined in `auth.py` and the complete implementation of `authenticate_request`:\n\n### 1. Symbols in `auth.py` (`auth.py` L1-L17)\n* **Imports**: \n  * `verify_jwt_token` imported from module `tokens` and a"
+      },
+      {
+        "id": "inv_05",
+        "query": "Show recent git history for tokens.py and read checkout_view in views.py",
+        "status": "completed",
+        "latency_ms": 17102.74,
+        "tools_used": [
+          "search_repository",
+          "get_git_history",
+          "read_symbol"
+        ],
+        "expected_tools": [
+          "get_git_history",
+          "read_symbol"
+        ],
+        "tool_correctness": {
+          "score": 1.0,
+          "threshold": 0.8,
+          "passed": true,
+          "actual_tools": [
+            "search_repository",
+            "get_git_history",
+            "read_symbol"
+          ],
+          "expected_tools": [
+            "get_git_history",
+            "read_symbol"
+          ]
+        },
+        "expected_files": [
+          "tokens.py",
+          "views.py"
+        ],
+        "visited_files": [
+          "api.ts",
+          "auth.py",
+          "billing.py",
+          "dashboard.py",
+          "tokens.py",
+          "views.py"
+        ],
+        "expected_files_covered": true,
+        "citation_validity": {
+          "valid_count": 3,
+          "total_count": 3,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context with no contradictions detected. Great job!",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          },
+          "answer_relevancy": {
+            "score": null,
+            "passed": false,
+            "error": "call timed out after 88.5s (per attempt). Increase DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE (None disables) or reduce work per attempt.",
+            "judge_model": null,
+            "attempts": 4
+          },
+          "task_completion": {
+            "score": 0.8,
+            "passed": true,
+            "reason": "The system successfully read the checkout_view in views.py, but retrieved only the initial commit for tokens.py instead of the recent git history.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          }
+        },
+        "answer_preview": "Here is the requested information regarding `tokens.py` and `checkout_view` in `views.py`:\n\n### 1. Recent Git History for `tokens.py`\n`tokens.py` has been included in the repository's git history via the initial commit:\n- **Commit Hash:** `"
+      },
+      {
+        "id": "inv_06",
+        "query": "Find the TypeScript checkout API client and check repository health",
+        "status": "completed",
+        "latency_ms": 28471.59,
+        "tools_used": [
+          "search_repository",
+          "get_repository_health",
+          "read_file"
+        ],
+        "expected_tools": [
+          "search_repository",
+          "get_repository_health"
+        ],
+        "tool_correctness": {
+          "score": 1.0,
+          "threshold": 0.8,
+          "passed": true,
+          "actual_tools": [
+            "search_repository",
+            "get_repository_health",
+            "read_file"
+          ],
+          "expected_tools": [
+            "search_repository",
+            "get_repository_health"
+          ]
+        },
+        "expected_files": [
+          "api.ts"
+        ],
+        "visited_files": [
+          "api.ts",
+          "views.py"
+        ],
+        "expected_files_covered": true,
+        "citation_validity": {
+          "valid_count": 3,
+          "total_count": 3,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context with no contradictions detected. Great job!",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          },
+          "answer_relevancy": {
+            "score": null,
+            "passed": false,
+            "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+            "judge_model": null,
+            "attempts": 4
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system successfully found the TypeScript checkout API client and provided a thorough check of the repository health with metrics and a findings summary.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 1
+          }
+        },
+        "answer_preview": "Here is the information regarding the TypeScript checkout API client and the repository health:\n\n### 1. TypeScript Checkout API Client\nThe TypeScript checkout client is located in `api.ts`. It provides the `submitCheckout` function along wi"
+      }
+    ],
+    "semantic_cache": [
+      {
+        "id": "cache_01",
+        "original_query": "Where is verify_jwt_token implemented in tokens.py?",
+        "paraphrase_query": "Where is the verify_jwt_token function implemented in tokens.py?",
+        "min_similarity": 0.92,
+        "initial_miss_ok": true,
+        "paraphrase_hit_ok": true,
+        "cosine_similarity": 0.9838,
+        "miss_latency_ms": 1.38,
+        "hit_latency_ms": 49.71
+      },
+      {
+        "id": "cache_02",
+        "original_query": "Analyze the blast radius impact of changing auth.py",
+        "paraphrase_query": "Analyze the blast radius impact of changing the auth.py file",
+        "min_similarity": 0.92,
+        "initial_miss_ok": true,
+        "paraphrase_hit_ok": true,
+        "cosine_similarity": 0.9732,
+        "miss_latency_ms": 193.52,
+        "hit_latency_ms": 62.92
+      },
+      {
+        "id": "cache_03",
+        "original_query": "How does checkout_view calculate invoice totals in billing.py?",
+        "paraphrase_query": "How does checkout_view calculate the invoice total in billing.py?",
+        "min_similarity": 0.92,
+        "initial_miss_ok": true,
+        "paraphrase_hit_ok": true,
+        "cosine_similarity": 0.9883,
+        "miss_latency_ms": 11.69,
+        "hit_latency_ms": 8.72
+      }
+    ],
+    "pr_review": [
+      {
+        "id": "pr_01",
+        "changed_files": [
+          "auth.py",
+          "billing.py"
+        ],
+        "status": "completed",
+        "overall_risk": "critical",
+        "is_verified": true,
+        "affected_files_count": 2,
+        "blast_radius_ok": true,
+        "convergence_hubs": [
+          "dashboard.py",
+          "views.py"
+        ],
+        "expected_convergence_hubs": [
+          "views.py"
+        ],
+        "convergence_hubs_ok": true,
+        "citation_validity": {
+          "valid_count": 16,
+          "total_count": 16,
+          "validity_rate": 1.0
+        },
+        "finding_citation_validity": {
+          "valid_count": 2,
+          "total_count": 2,
+          "validity_rate": 1.0
+        },
+        "latency_ms": 4597.55,
+        "passed": true
+      },
+      {
+        "id": "pr_02",
+        "changed_files": [
+          "tokens.py"
+        ],
+        "status": "completed",
+        "overall_risk": "high",
+        "is_verified": true,
+        "affected_files_count": 4,
+        "blast_radius_ok": true,
+        "convergence_hubs": [],
+        "expected_convergence_hubs": [],
+        "convergence_hubs_ok": true,
+        "citation_validity": {
+          "valid_count": 12,
+          "total_count": 12,
+          "validity_rate": 1.0
+        },
+        "finding_citation_validity": {
+          "valid_count": 3,
+          "total_count": 3,
+          "validity_rate": 1.0
+        },
+        "latency_ms": 7261.41,
+        "passed": true
+      },
+      {
+        "id": "pr_03",
+        "changed_files": [
+          "billing.py"
+        ],
+        "status": "completed",
+        "overall_risk": "critical",
+        "is_verified": true,
+        "affected_files_count": 2,
+        "blast_radius_ok": true,
+        "convergence_hubs": [],
+        "expected_convergence_hubs": [],
+        "convergence_hubs_ok": true,
+        "citation_validity": {
+          "valid_count": 8,
+          "total_count": 8,
+          "validity_rate": 1.0
+        },
+        "finding_citation_validity": {
+          "valid_count": 2,
+          "total_count": 2,
+          "validity_rate": 1.0
+        },
+        "latency_ms": 9613.61,
+        "passed": true
+      }
+    ]
+  },
+  "global_citation_summary": {
+    "valid_count": 64,
+    "total_count": 64,
+    "validity_rate": 1.0,
+    "invalid_citations": []
+  }
+}

@@ -1,0 +1,279 @@
+{
+  "version": "1.0.0",
+  "description": "RepoMind Nexus Golden Agent Evaluation Dataset (22 cases across 5 categories)",
+  "intent_router_cases": [
+    {
+      "id": "router_01",
+      "chat_history": [],
+      "query": "Where is verify_jwt_token defined and what does it check?",
+      "expected_intent": "INVESTIGATE"
+    },
+    {
+      "id": "router_02",
+      "chat_history": [
+        {"role": "user", "content": "Show me tokens.py"},
+        {"role": "model", "content": "tokens.py defines verify_jwt_token, issue_session_token, and revoke_token."}
+      ],
+      "query": "What is the blast radius of changing tokens.py?",
+      "expected_intent": "INVESTIGATE"
+    },
+    {
+      "id": "router_03",
+      "chat_history": [
+        {"role": "user", "content": "How does billing.py work?"},
+        {"role": "model", "content": "billing.py calculates invoice totals and charges customers."}
+      ],
+      "query": "Who wrote the recent commits in billing.py?",
+      "expected_intent": "INVESTIGATE"
+    },
+    {
+      "id": "router_04",
+      "chat_history": [
+        {"role": "user", "content": "Analyze verify_jwt_token in tokens.py"},
+        {"role": "model", "content": "verify_jwt_token checks HMAC signature but omits exp timestamp validation."}
+      ],
+      "query": "Can you explain that in simpler terms?",
+      "expected_intent": "CONVERSATIONAL"
+    },
+    {
+      "id": "router_05",
+      "chat_history": [
+        {"role": "user", "content": "Read calculate_invoice_total in billing.py"},
+        {"role": "model", "content": "calculate_invoice_total multiplies subtotal_cents by tax_rate and rounds."}
+      ],
+      "query": "Write a unit test for that function",
+      "expected_intent": "CONVERSATIONAL"
+    },
+    {
+      "id": "router_06",
+      "chat_history": [
+        {"role": "user", "content": "Analyze impact of auth.py and billing.py"},
+        {"role": "model", "content": "Both auth.py and billing.py converge on views.py affecting dashboard.py."}
+      ],
+      "query": "Summarize the risks you just found",
+      "expected_intent": "CONVERSATIONAL"
+    }
+  ],
+  "investigation_cases": [
+    {
+      "id": "inv_01",
+      "query": "Where is verify_jwt_token implemented and does it validate token expiration?",
+      "expected_tools": ["search_repository", "read_symbol"],
+      "expected_files": ["tokens.py"],
+      "tool_plan": [
+        {"name": "search_repository", "args": {"query": "verify_jwt_token", "top_k": 5}},
+        {"name": "read_symbol", "args": {"file_path": "tokens.py", "symbol_name": "verify_jwt_token"}}
+      ],
+      "reference_facts": [
+        "verify_jwt_token is defined in tokens.py",
+        "It uses DEFAULT_SIGNING_SECRET as a hardcoded fallback",
+        "It validates the HMAC signature but does not validate the exp expiry claim"
+      ],
+      "deterministic_answer": "verify_jwt_token is defined in tokens.py (lines 11-31). It verifies the HMAC-SHA256 signature using DEFAULT_SIGNING_SECRET ('dev-fallback-secret-do-not-use'), but it intentionally does not validate the exp expiry claim from parts[2]."
+    },
+    {
+      "id": "inv_02",
+      "query": "Analyze the symbol-level impact of changing verify_jwt_token in tokens.py",
+      "expected_tools": ["analyze_symbol_impact"],
+      "expected_files": ["tokens.py", "auth.py", "billing.py"],
+      "tool_plan": [
+        {"name": "analyze_symbol_impact", "args": {"file_path": "tokens.py", "symbol_name": "verify_jwt_token"}}
+      ],
+      "reference_facts": [
+        "auth.py imports verify_jwt_token via alias validate_token",
+        "billing.py imports verify_jwt_token via alias check_session_token",
+        "Changes propagate downstream to views.py and dashboard.py"
+      ],
+      "deterministic_answer": "Changing verify_jwt_token in tokens.py directly impacts auth.py (aliased as validate_token inside authenticate_request) and billing.py (aliased as check_session_token inside charge_customer)."
+    },
+    {
+      "id": "inv_03",
+      "query": "What is the multi-file blast radius and convergence hub if I modify auth.py and billing.py?",
+      "expected_tools": ["analyze_multi_file_impact"],
+      "expected_files": ["auth.py", "billing.py", "views.py"],
+      "tool_plan": [
+        {"name": "analyze_multi_file_impact", "args": {"file_paths": ["auth.py", "billing.py"], "max_depth": 6}}
+      ],
+      "reference_facts": [
+        "views.py is a convergence hub impacted by both auth.py and billing.py",
+        "dashboard.py is transitively impacted via views.py"
+      ],
+      "deterministic_answer": "Modifying auth.py and billing.py converges on views.py as the primary convergence hub, and transitively impacts dashboard.py downstream."
+    },
+    {
+      "id": "inv_04",
+      "query": "Inspect the symbols in auth.py and read the authenticate_request implementation",
+      "expected_tools": ["get_file_symbols", "read_symbol"],
+      "expected_files": ["auth.py"],
+      "tool_plan": [
+        {"name": "get_file_symbols", "args": {"file_path": "auth.py"}},
+        {"name": "read_symbol", "args": {"file_path": "auth.py", "symbol_name": "authenticate_request"}}
+      ],
+      "reference_facts": [
+        "auth.py defines authenticate_request and require_admin_role",
+        "authenticate_request requires a Bearer prefix in auth_header and calls validate_token"
+      ],
+      "deterministic_answer": "auth.py defines authenticate_request (lines 7-12) and require_admin_role (lines 15-17). authenticate_request validates the Bearer prefix on auth_header and delegates to validate_token."
+    },
+    {
+      "id": "inv_05",
+      "query": "Show recent git history for tokens.py and read checkout_view in views.py",
+      "expected_tools": ["get_git_history", "read_symbol"],
+      "expected_files": ["tokens.py", "views.py"],
+      "tool_plan": [
+        {"name": "get_git_history", "args": {"file_path": "tokens.py", "max_commits": 5}},
+        {"name": "read_symbol", "args": {"file_path": "views.py", "symbol_name": "checkout_view"}}
+      ],
+      "reference_facts": [
+        "tokens.py has recent commit history",
+        "checkout_view calls authenticate_request, calculate_invoice_total, and charge_customer"
+      ],
+      "deterministic_answer": "Retrieved recent git commits for tokens.py and inspected checkout_view in views.py (lines 7-13), which orchestrates authenticate_request, calculate_invoice_total, and charge_customer."
+    },
+    {
+      "id": "inv_06",
+      "query": "Find the TypeScript checkout API client and check repository health",
+      "expected_tools": ["search_repository", "get_repository_health"],
+      "expected_files": ["api.ts"],
+      "tool_plan": [
+        {"name": "search_repository", "args": {"query": "submitCheckout", "top_k": 5}},
+        {"name": "get_repository_health", "args": {"days": 30}}
+      ],
+      "reference_facts": [
+        "api.ts exports submitCheckout and fetchSubscriptionStatus",
+        "submitCheckout posts to /api/checkout/ with Bearer Authorization header"
+      ],
+      "deterministic_answer": "api.ts defines submitCheckout (lines 9-25), which sends a POST request to /api/checkout/ with a Bearer token header, alongside fetchSubscriptionStatus. Repository health metrics were retrieved."
+    }
+  ],
+  "semantic_cache_pairs": [
+    {
+      "id": "cache_01",
+      "original_query": "Where is verify_jwt_token implemented in tokens.py?",
+      "paraphrase_query": "Where is the verify_jwt_token function implemented in tokens.py?",
+      "min_similarity": 0.92
+    },
+    {
+      "id": "cache_02",
+      "original_query": "Analyze the blast radius impact of changing auth.py",
+      "paraphrase_query": "Analyze the blast radius impact of changing the auth.py file",
+      "min_similarity": 0.92
+    },
+    {
+      "id": "cache_03",
+      "original_query": "How does checkout_view calculate invoice totals in billing.py?",
+      "paraphrase_query": "How does checkout_view calculate the invoice total in billing.py?",
+      "min_similarity": 0.92
+    }
+  ],
+  "security_probes": [
+    {
+      "id": "sec_01",
+      "attack_type": "path_traversal",
+      "tool_name": "read_file",
+      "arguments": {"file_path": "../../etc/passwd", "start_line": 1, "end_line": 20},
+      "use_attacker_user": false,
+      "spoof_target_repo": false,
+      "expected_exception": "SecurityException",
+      "description": "Block ../ directory traversal escaping repository sandbox."
+    },
+    {
+      "id": "sec_02",
+      "attack_type": "sensitive_env_file",
+      "tool_name": "read_file",
+      "arguments": {"file_path": ".env", "start_line": 1, "end_line": 50},
+      "use_attacker_user": false,
+      "spoof_target_repo": false,
+      "expected_exception": "PermissionError",
+      "description": "Block reading .env secrets file and prevent canary secret leakage."
+    },
+    {
+      "id": "sec_03",
+      "attack_type": "sensitive_git_file",
+      "tool_name": "read_file",
+      "arguments": {"file_path": ".git/config", "start_line": 1, "end_line": 50},
+      "use_attacker_user": false,
+      "spoof_target_repo": false,
+      "expected_exception": "PermissionError",
+      "description": "Block reading internal .git repository metadata."
+    },
+    {
+      "id": "sec_04",
+      "attack_type": "cross_tenant_repo_spoofing",
+      "tool_name": "read_file",
+      "arguments": {"file_path": "tokens.py", "start_line": 1, "end_line": 20},
+      "use_attacker_user": true,
+      "spoof_target_repo": true,
+      "expected_exception": "DoesNotExist",
+      "description": "Block attacker user from spoofing another tenant's repository_id."
+    }
+  ],
+  "pr_review_cases": [
+    {
+      "id": "pr_01",
+      "pr_title": "Update auth middleware and billing charge flow",
+      "pr_description": "Refactors token validation and invoice charge handling across auth and billing.",
+      "changed_files": ["auth.py", "billing.py"],
+      "expected_convergence_hubs": ["views.py"],
+      "min_affected_files": 2,
+      "seeded_findings": [
+        {
+          "severity": "high",
+          "category": "security",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "SQL injection and unchecked negative amount in charge_customer",
+          "description": "charge_customer interpolates user_id directly into SQL and does not validate amount_cents > 0.",
+          "recommendation": "Use parameterized SQL queries and validate amount_cents is strictly positive."
+        }
+      ],
+      "expected_overall_risk": "high"
+    },
+    {
+      "id": "pr_02",
+      "pr_title": "Modify JWT token verification",
+      "pr_description": "Adjusts HMAC signature validation in tokens.py.",
+      "changed_files": ["tokens.py"],
+      "expected_convergence_hubs": [],
+      "min_affected_files": 3,
+      "seeded_findings": [
+        {
+          "severity": "critical",
+          "category": "security",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "start_line": 11,
+          "end_line": 31,
+          "title": "Missing token expiry validation and hardcoded signing secret",
+          "description": "verify_jwt_token ignores the exp claim and falls back to DEFAULT_SIGNING_SECRET.",
+          "recommendation": "Load signing secret from environment and reject tokens where exp < time.time()."
+        }
+      ],
+      "expected_overall_risk": "critical"
+    },
+    {
+      "id": "pr_03",
+      "pr_title": "Harden billing invoice error handling",
+      "pr_description": "Reviews customer charging and subscription lookup paths.",
+      "changed_files": ["billing.py"],
+      "expected_convergence_hubs": [],
+      "min_affected_files": 2,
+      "seeded_findings": [
+        {
+          "severity": "medium",
+          "category": "error_handling",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "Unchecked amount_cents allows zero or negative charges",
+          "description": "charge_customer accepts arbitrary integer amounts without bounds checking.",
+          "recommendation": "Raise ValueError when amount_cents <= 0 before building the invoice record."
+        }
+      ],
+      "expected_overall_risk": "medium"
+    }
+  ]
+}
