@@ -181,7 +181,8 @@ def index_repository(repository) -> None:
 def _apply_pgvector_column(repository) -> None:
     """
     After bulk_create (which writes embedding as JSON text),
-    run a raw SQL UPDATE to cast the JSON array into a pgvector vector column.
+    run a raw SQL UPDATE to cast valid 384-dim JSON float arrays into
+    the pgvector `embedding_vec` column.
     """
     if not _pgvector_available():
         return
@@ -192,6 +193,15 @@ def _apply_pgvector_column(repository) -> None:
                 UPDATE embeddings_codechunk
                 SET embedding_vec = embedding::text::vector
                 WHERE repository_id = %s
+                  AND embedding IS NOT NULL
+                  AND embedding_vec IS NULL
+                  AND jsonb_typeof(embedding::jsonb) = 'array'
+                  AND jsonb_array_length(embedding::jsonb) = 384
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM jsonb_array_elements(embedding::jsonb) AS elem
+                      WHERE jsonb_typeof(elem) <> 'number'
+                  )
                 """,
                 [repository.id],
             )
