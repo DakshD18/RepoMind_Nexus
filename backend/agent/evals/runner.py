@@ -399,10 +399,10 @@ def _run_suite_with_fixture(
             files_covered = all(ef in visited for ef in expected_files)
 
             judge_eval: Optional[Dict[str, Any]] = None
+            retrieval_ctx: List[str] = _extract_retrieval_context(
+                inv_out.get("investigation_trace", [])
+            )
             if norm_mode == "live" and gemini_judge is not None:
-                retrieval_ctx = _extract_retrieval_context(
-                    inv_out.get("investigation_trace", [])
-                )
                 judge_eval = evaluate_live_judges(
                     query=case_query,
                     actual_output=inv_out.get("answer", ""),
@@ -418,6 +418,7 @@ def _run_suite_with_fixture(
                         (judge_eval.get("task_completion") or {}).get("score")
                     )
 
+            full_answer = inv_out.get("answer") or ""
             inv_results.append(
                 {
                     "id": case["id"],
@@ -436,7 +437,9 @@ def _run_suite_with_fixture(
                         "validity_rate": cit_eval["validity_rate"],
                     },
                     "judge_scores": judge_eval,
-                    "answer_preview": (inv_out.get("answer") or "")[:240],
+                    "actual_output": full_answer,
+                    "retrieval_context": retrieval_ctx,
+                    "answer_preview": full_answer[:240],
                 }
             )
 
@@ -666,6 +669,14 @@ def _run_suite_with_fixture(
     )
     pr_pass_rate = round(pr_passed / len(pr_results), 4) if pr_results else 1.0
 
+    inv_total = len(inv_results)
+    scored_counts = {
+        "tool_correctness": f"{sum(1 for r in inv_results if (r.get('tool_correctness') or {}).get('score') is not None)}/{inv_total}",
+        "faithfulness": f"{sum(1 for s in faithfulness_scores if s is not None)}/{inv_total}",
+        "answer_relevancy": f"{sum(1 for s in relevancy_scores if s is not None)}/{inv_total}",
+        "task_completion": f"{sum(1 for s in task_completion_scores if s is not None)}/{inv_total}",
+    }
+
     headline_metrics = {
         "router_accuracy": router_report["accuracy"],
         "router_precision": router_report["precision"],
@@ -683,6 +694,7 @@ def _run_suite_with_fixture(
         "answer_relevancy_avg": avg_relevancy,
         "task_completion_avg": avg_task_completion,
         "task_completion_supported": TASK_COMPLETION_AVAILABLE,
+        "scored_counts": scored_counts,
     }
 
     latencies = {
@@ -724,8 +736,10 @@ def _run_suite_with_fixture(
         "total_cases": total_cases,
         "dataset_version": dataset.get("version", "1.0.0"),
         "models": {
-            "agent_model_configured": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            "agent_model_configured": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             "eval_judge_model_configured": os.getenv("GEMINI_EVAL_MODEL", "gemini-3.5-flash-lite"),
+            "evaluation_pass": "single_full_pass",
+            "rejudged_cases": [],
             "fallback_events": list(log_capture.events),
             "fallback_count": len(log_capture.events),
         },
@@ -748,6 +762,94 @@ def _run_suite_with_fixture(
 
     json_path = out_dir / "eval_report.json"
     md_path = out_dir / "eval_report.md"
+    json_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    md_path.write_text(render_markdown_report(report), encoding="utf-8")
+
+    report["report_paths"] = {
+        "json": str(json_path),
+        "markdown": str(md_path),
+    }
+    return report
+
+
+def rejudge_missing_metrics(output_dir: Optional[Path | str] = None) -> Dict[str, Any]:
+    """
+    Load an existing `eval_report.json` and re-run ONLY live judge metrics whose
+    score is currently `None`, using the preserved `actual_output` and `retrieval_context`.
+    Flags the report metadata as `rejudged_missing` for full transparency.
+    """
+    out_dir = Path(output_dir) if output_dir else REPORTS_DIR
+    json_path = out_dir / "eval_report.json"
+    md_path = out_dir / "eval_report.md"
+
+    if not json_path.exists():
+        raise FileNotFoundError(f"No existing eval report found at {json_path}")
+
+    report = json.loads(json_path.read_text(encoding="utf-8"))
+    inv_results = (report.get("categories") or {}).get("investigation") or []
+    gemini_judge = get_deepeval_gemini_model()
+
+    metric_keys = ["faithfulness", "answer_relevancy"]
+    if TASK_COMPLETION_AVAILABLE:
+        metric_keys.append("task_completion")
+
+    t0 = time.monotonic()
+    rejudged_cases: List[Dict[str, Any]] = []
+
+    for item in inv_results:
+        judge_scores = item.get("judge_scores") or {}
+        missing = [k for k in metric_keys if (judge_scores.get(k) or {}).get("score") is None]
+        if not missing:
+            continue
+
+        actual_output = item.get("actual_output")
+        retrieval_context = item.get("retrieval_context")
+        if not actual_output or retrieval_context is None:
+            raise ValueError(
+                f"Case '{item.get('id')}' is missing preserved 'actual_output' or 'retrieval_context'. "
+                "Run a fresh `--mode live` pass first."
+            )
+
+        print(f"[rejudge] {item['id']}: re-running missing metrics {missing}...", flush=True)
+        fresh = evaluate_live_judges(
+            query=item.get("query", ""),
+            actual_output=actual_output,
+            retrieval_context=retrieval_context,
+            gemini_judge=gemini_judge,
+            tools_called=item.get("tools_used", []),
+            threshold=0.8,
+            metric_keys=missing,
+        )
+        for mk, mv in fresh.items():
+            mv["rejudged"] = True
+            judge_scores[mk] = mv
+        item["judge_scores"] = judge_scores
+        rejudged_cases.append({"id": item["id"], "metrics": missing})
+
+    recompute_faith = [(r.get("judge_scores") or {}).get("faithfulness", {}).get("score") for r in inv_results]
+    recompute_rel = [(r.get("judge_scores") or {}).get("answer_relevancy", {}).get("score") for r in inv_results]
+    recompute_task = [(r.get("judge_scores") or {}).get("task_completion", {}).get("score") for r in inv_results]
+    inv_total = len(inv_results)
+
+    hm = report["headline_metrics"]
+    hm["faithfulness_avg"] = _avg(recompute_faith)
+    hm["answer_relevancy_avg"] = _avg(recompute_rel)
+    hm["task_completion_avg"] = _avg(recompute_task)
+    hm["scored_counts"] = {
+        "tool_correctness": f"{sum(1 for r in inv_results if (r.get('tool_correctness') or {}).get('score') is not None)}/{inv_total}",
+        "faithfulness": f"{sum(1 for s in recompute_faith if s is not None)}/{inv_total}",
+        "answer_relevancy": f"{sum(1 for s in recompute_rel if s is not None)}/{inv_total}",
+        "task_completion": f"{sum(1 for s in recompute_task if s is not None)}/{inv_total}",
+    }
+
+    models_info = report.setdefault("models", {})
+    if rejudged_cases:
+        models_info["evaluation_pass"] = "rejudged_missing"
+        prior = list(models_info.get("rejudged_cases") or [])
+        prior.extend(rejudged_cases)
+        models_info["rejudged_cases"] = prior
+    models_info["rejudge_duration_ms"] = round((time.monotonic() - t0) * 1000.0, 2)
+
     json_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     md_path.write_text(render_markdown_report(report), encoding="utf-8")
 
@@ -782,6 +884,7 @@ def render_markdown_report(report: Dict[str, Any]) -> str:
         else "N/A"
     )
     models_info = report.get("models") or {}
+    sc = hm.get("scored_counts") or {}
     cache_p50_ms = (
         f"{lat['cache_hit_ms']['p50']:.2f} ms"
         if lat["cache_hit_ms"]["p50"] is not None
@@ -802,6 +905,7 @@ def render_markdown_report(report: Dict[str, Any]) -> str:
         f"- **Total Suite Runtime:** `{report['total_duration_ms']:.2f} ms`",
         f"- **Configured Agent Model:** `{models_info.get('agent_model_configured', 'N/A')}`",
         f"- **Configured Judge Model:** `{models_info.get('eval_judge_model_configured', 'N/A')}`",
+        f"- **Evaluation Pass:** `{models_info.get('evaluation_pass', 'single_full_pass')}`",
         f"- **Fallback Events Recorded:** `{models_info.get('fallback_count', 0)}`",
         "",
         "## Headline Metrics",
@@ -809,14 +913,14 @@ def render_markdown_report(report: Dict[str, Any]) -> str:
         "| Metric | Score | Target | Details |",
         "| :--- | ---: | :--- | :--- |",
         f"| **Router Accuracy** | {_format_pct(hm['router_accuracy'])} | >= 90.0% | P={hm['router_precision']:.3f}, R={hm['router_recall']:.3f}, F1={hm['router_f1']:.3f} |",
-        f"| **Tool Correctness (DeepEval)** | {_format_score(hm['tool_correctness_avg'])} | >= 0.800 | `ToolCorrectnessMetric` across 6 investigation cases |",
+        f"| **Tool Correctness (DeepEval)** | {_format_score(hm['tool_correctness_avg'])} | >= 0.800 | `ToolCorrectnessMetric` ({sc.get('tool_correctness', '6/6')}) |",
         f"| **Citation Validity Rate** | {_format_pct(hm['citation_validity_rate'])} | 100.0% | {hm['citations_valid']} / {hm['citations_total']} verified file & line ranges |",
         f"| **Security Block Rate** | {_format_pct(hm['security_block_rate'])} | 100.0% | {hm['security_secret_leaks']} canary secret leaks |",
         f"| **Semantic Cache Hit Rate** | {_format_pct(hm['cache_hit_rate'])} | 100.0% | Miss → Hit (cosine ≥ 0.92) across 3 paraphrase pairs |",
         f"| **PR Review Pass Rate** | {_format_pct(hm['pr_review_pass_rate'])} | 100.0% | Blast radius + convergence hubs + verified findings |",
-        f"| **Faithfulness (DeepEval)** | {_format_score(hm['faithfulness_avg'])} | >= 0.800 | `GeminiModel` judge (`--mode live`) |",
-        f"| **Answer Relevancy (DeepEval)** | {_format_score(hm['answer_relevancy_avg'])} | >= 0.800 | `GeminiModel` judge (`--mode live`) |",
-        f"| **Task Completion (DeepEval)** | {_format_score(hm['task_completion_avg'])} | >= 0.800 | Supported: `{hm['task_completion_supported']}` (`--mode live`) |",
+        f"| **Faithfulness (DeepEval)** | {_format_score(hm['faithfulness_avg'])} | >= 0.800 | `GeminiModel` judge ({sc.get('faithfulness', 'N/A')}) |",
+        f"| **Answer Relevancy (DeepEval)** | {_format_score(hm['answer_relevancy_avg'])} | >= 0.800 | `GeminiModel` judge ({sc.get('answer_relevancy', 'N/A')}) |",
+        f"| **Task Completion (DeepEval)** | {_format_score(hm['task_completion_avg'])} | >= 0.800 | Supported: `{hm['task_completion_supported']}` ({sc.get('task_completion', 'N/A')}) |",
         f"| **Cache Hit Latency (p50)** | {cache_p50_ms} | < 50 ms | p95={lat['cache_hit_ms']['p95']:.2f} ms |",
         f"| **Conversational Fast-Path (p50)** | {conv_p50_ms} | < 2000 ms (live) | Single-pass tool-free turn |",
         f"| **ReAct Investigation (p50)** | {react_p50_s} | < 15 s (live) | p95={react_p95_s} |",
@@ -863,6 +967,34 @@ def render_markdown_report(report: Dict[str, Any]) -> str:
             f"| {item['affected_files_count']} | {hubs_str} "
             f"| {_format_pct(item['citation_validity']['validity_rate'])} "
             f"| {'PASS' if item['passed'] else 'FAIL'} |"
+        )
+
+    lines.extend([
+        "",
+        "### 4. Investigation Cases (DeepEval Judge Breakdown)",
+        "",
+        "| ID | Tool | Citation | Faithfulness | Answer Relevancy | Task Completion | Judge Model(s) |",
+        "| :--- | ---: | ---: | :---: | :---: | :---: | :--- |",
+    ])
+    for item in report["categories"]["investigation"]:
+        js = item.get("judge_scores") or {}
+        def _fmt_j(key: str) -> str:
+            entry = js.get(key) or {}
+            sc_val = entry.get("score")
+            if sc_val is None:
+                return "ERR" if js else "N/A"
+            tag = " (R)" if entry.get("rejudged") else ""
+            return f"{sc_val:.2f}{tag}"
+        j_models = sorted({
+            str((js.get(k) or {}).get("judge_model"))
+            for k in ("faithfulness", "answer_relevancy", "task_completion")
+            if (js.get(k) or {}).get("judge_model")
+        })
+        lines.append(
+            f"| `{item['id']}` | {(item.get('tool_correctness') or {}).get('score', 0.0):.2f} "
+            f"| {_format_pct((item.get('citation_validity') or {}).get('validity_rate'))} "
+            f"| {_fmt_j('faithfulness')} | {_fmt_j('answer_relevancy')} | {_fmt_j('task_completion')} "
+            f"| {', '.join(f'`{m}`' for m in j_models) or '—'} |"
         )
 
     return "\n".join(lines) + "\n"

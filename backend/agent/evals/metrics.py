@@ -17,10 +17,15 @@ Two evaluation tiers:
 import json
 import os
 from pathlib import Path
+import random
 import time
 from typing import Any, Dict, List, Optional, Sequence
 
 os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")
+os.environ.setdefault(
+    "DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE",
+    os.getenv("EVAL_JUDGE_TIMEOUT_SEC", "40"),
+)
 
 from django.core.exceptions import ObjectDoesNotExist
 from deepeval.metrics import (
@@ -416,12 +421,55 @@ def build_live_judge_metrics(
     return metrics
 
 
+DEFAULT_JUDGE_FALLBACK_MODELS = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+)
+
+
+def get_judge_fallback_models(primary_name: str) -> List[str]:
+    """
+    Build ordered deduplicated judge model candidates starting with `primary_name`.
+    Supports overriding the fallback pool via `GEMINI_EVAL_FALLBACK_MODELS`
+    (comma-separated model IDs).
+    """
+    env_pool = os.getenv("GEMINI_EVAL_FALLBACK_MODELS", "").strip()
+    if env_pool:
+        pool = [m.strip() for m in env_pool.split(",") if m.strip()]
+    else:
+        pool = list(DEFAULT_JUDGE_FALLBACK_MODELS)
+
+    ordered: List[str] = []
+    for name in [primary_name, *pool]:
+        clean = (name or "").strip()
+        if clean and clean not in ordered:
+            ordered.append(clean)
+    return ordered
+
+
 def _is_transient_gemini_error(exc: Exception) -> bool:
     err_str = str(exc).lower()
     return any(
         term in err_str
-        for term in ("503", "unavailable", "429", "resource_exhausted", "demand", "capacity", "timeout")
+        for term in (
+            "503",
+            "504",
+            "unavailable",
+            "deadline_exceeded",
+            "429",
+            "resource_exhausted",
+            "demand",
+            "capacity",
+            "timeout",
+            "timed out",
+        )
     )
+
+
+def _backoff_with_jitter(retry_index: int, base_sec: float = 2.0, cap_sec: float = 12.0) -> float:
+    return min(cap_sec, base_sec * (2 ** retry_index)) + random.uniform(0.25, 1.0)
 
 
 def evaluate_live_judges(
@@ -431,11 +479,15 @@ def evaluate_live_judges(
     gemini_judge: GeminiModel,
     tools_called: Optional[Sequence[str]] = None,
     threshold: float = 0.8,
+    metric_keys: Optional[Sequence[str]] = None,
+    pacing_sec: Optional[float] = None,
+    max_retries_per_model: int = 2,
 ) -> Dict[str, Any]:
     """
     Run Faithfulness, Answer Relevancy, and (if available) Task Completion
     on a completed agent investigation using DeepEval's `GeminiModel`.
-    Retries transient 503/429 errors without changing evaluation thresholds.
+    Uses bounded per-attempt timeouts, pacing between metric calls, and
+    exponential backoff + jitter before advancing across the fallback pool.
     """
     context_list = [str(c) for c in retrieval_context if c]
     if not context_list:
@@ -451,10 +503,13 @@ def evaluate_live_judges(
     primary_name = getattr(gemini_judge, "model_name", None) or os.getenv(
         "GEMINI_EVAL_MODEL", "gemini-3.5-flash-lite"
     )
-    fallback_candidates = [primary_name]
-    for alt in ("gemini-3.8-flash", "gemini-3.5-flash-lite"):
-        if alt not in fallback_candidates:
-            fallback_candidates.append(alt)
+    fallback_candidates = get_judge_fallback_models(primary_name)
+
+    if pacing_sec is None:
+        try:
+            pacing_sec = max(0.0, float(os.getenv("EVAL_JUDGE_PACING_SEC", "2.5")))
+        except ValueError:
+            pacing_sec = 2.5
 
     def _build_single_metric(metric_key: str, judge_model: GeminiModel):
         if metric_key == "faithfulness":
@@ -465,12 +520,16 @@ def evaluate_live_judges(
             return TaskCompletionMetric(threshold=threshold, model=judge_model, include_reason=True, async_mode=False)
         return None
 
-    metric_keys = ["faithfulness", "answer_relevancy"]
+    default_keys = ["faithfulness", "answer_relevancy"]
     if TASK_COMPLETION_AVAILABLE and TaskCompletionMetric is not None:
-        metric_keys.append("task_completion")
+        default_keys.append("task_completion")
+    target_keys = [k for k in (metric_keys or default_keys) if k in default_keys]
 
     scores: Dict[str, Any] = {}
-    for metric_key in metric_keys:
+    for metric_idx, metric_key in enumerate(target_keys):
+        if metric_idx > 0 and pacing_sec > 0:
+            time.sleep(pacing_sec)
+
         attempts = 0
         last_err: Optional[Exception] = None
         scored = False
@@ -479,7 +538,7 @@ def evaluate_live_judges(
             metric = _build_single_metric(metric_key, judge_model)
             if metric is None:
                 continue
-            for retry_i in range(2):
+            for retry_i in range(max_retries_per_model):
                 attempts += 1
                 try:
                     score = float(metric.measure(test_case))
@@ -489,15 +548,17 @@ def evaluate_live_judges(
                         "reason": getattr(metric, "reason", None),
                         "judge_model": cand_name,
                         "attempts": attempts,
+                        "error": None,
                     }
                     scored = True
                     break
                 except Exception as exc:
                     last_err = exc
-                    if _is_transient_gemini_error(exc) and retry_i == 0:
-                        time.sleep(2.0)
+                    if _is_transient_gemini_error(exc) and retry_i < (max_retries_per_model - 1):
+                        time.sleep(_backoff_with_jitter(retry_i))
                         continue
                     if _is_transient_gemini_error(exc):
+                        time.sleep(_backoff_with_jitter(0, base_sec=1.0, cap_sec=3.0))
                         break  # Try next fallback model
                     break
             if scored:
