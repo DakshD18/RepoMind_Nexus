@@ -1,0 +1,1158 @@
+{
+  "suite": "RepoMind Nexus \u2014 Single-Agent vs. Multi-Agent PR Review Comparison",
+  "mode": "live",
+  "timestamp_utc": "2026-12-28T19:13:36.315146+00:00",
+  "total_duration_ms": 639784.67,
+  "total_cases": 6,
+  "dataset_version": "1.0.0",
+  "models": {
+    "agent_model": "gemini-3.5-flash-lite",
+    "eval_judge_model": "gemini-3.1-flash-lite"
+  },
+  "summary": {
+    "overall": {
+      "single_agent": {
+        "case_count": 6,
+        "bug_recall": 1.0,
+        "bugs_matched": 16,
+        "bugs_total": 16,
+        "convergence_hub_recall": 1.0,
+        "hubs_matched": 8,
+        "hubs_total": 8,
+        "citation_validity_rate": 1.0,
+        "citations_valid": 100,
+        "citations_total": 100,
+        "inline_citation_validity_rate": 1.0,
+        "inline_citations_valid": 40,
+        "inline_citations_total": 40,
+        "latency_s": {
+          "mean": 26.946,
+          "p50": 22.59,
+          "p95": 47.5
+        },
+        "tokens": {
+          "mean_llm_calls": 8.0,
+          "total_llm_calls": 48,
+          "mean_input_tokens": 35948.7,
+          "mean_output_tokens": 1165.2,
+          "mean_total_tokens": 37113.8,
+          "total_input_tokens": 215692,
+          "total_output_tokens": 6991,
+          "total_tokens": 222683
+        },
+        "judge": {
+          "faithfulness_avg": 0.9792,
+          "faithfulness_scored": "6/6",
+          "task_completion_avg": 0.9833,
+          "task_completion_scored": "6/6"
+        }
+      },
+      "multi_agent": {
+        "case_count": 6,
+        "bug_recall": 0.8125,
+        "bugs_matched": 13,
+        "bugs_total": 16,
+        "convergence_hub_recall": 1.0,
+        "hubs_matched": 8,
+        "hubs_total": 8,
+        "citation_validity_rate": 1.0,
+        "citations_valid": 102,
+        "citations_total": 102,
+        "inline_citation_validity_rate": 1.0,
+        "inline_citations_valid": 9,
+        "inline_citations_total": 9,
+        "latency_s": {
+          "mean": 11.538,
+          "p50": 11.16,
+          "p95": 13.89
+        },
+        "tokens": {
+          "mean_llm_calls": 2.0,
+          "total_llm_calls": 12,
+          "mean_input_tokens": 4893.8,
+          "mean_output_tokens": 787.3,
+          "mean_total_tokens": 5681.2,
+          "total_input_tokens": 29363,
+          "total_output_tokens": 4724,
+          "total_tokens": 34087
+        },
+        "judge": {
+          "faithfulness_avg": 0.878,
+          "faithfulness_scored": "6/6",
+          "task_completion_avg": 0.9833,
+          "task_completion_scored": "6/6"
+        }
+      },
+      "multi_vs_single_token_ratio": 0.15
+    },
+    "simple": {
+      "single_agent": {
+        "case_count": 2,
+        "bug_recall": 1.0,
+        "bugs_matched": 4,
+        "bugs_total": 4,
+        "convergence_hub_recall": null,
+        "hubs_matched": 0,
+        "hubs_total": 0,
+        "citation_validity_rate": 1.0,
+        "citations_valid": 18,
+        "citations_total": 18,
+        "inline_citation_validity_rate": 1.0,
+        "inline_citations_valid": 10,
+        "inline_citations_total": 10,
+        "latency_s": {
+          "mean": 41.759,
+          "p50": 41.76,
+          "p95": 52.09
+        },
+        "tokens": {
+          "mean_llm_calls": 7.0,
+          "total_llm_calls": 14,
+          "mean_input_tokens": 24928.5,
+          "mean_output_tokens": 994.5,
+          "mean_total_tokens": 25923.0,
+          "total_input_tokens": 49857,
+          "total_output_tokens": 1989,
+          "total_tokens": 51846
+        },
+        "judge": {
+          "faithfulness_avg": 0.9375,
+          "faithfulness_scored": "2/2",
+          "task_completion_avg": 0.95,
+          "task_completion_scored": "2/2"
+        }
+      },
+      "multi_agent": {
+        "case_count": 2,
+        "bug_recall": 0.5,
+        "bugs_matched": 2,
+        "bugs_total": 4,
+        "convergence_hub_recall": null,
+        "hubs_matched": 0,
+        "hubs_total": 0,
+        "citation_validity_rate": 1.0,
+        "citations_valid": 14,
+        "citations_total": 14,
+        "inline_citation_validity_rate": 1.0,
+        "inline_citations_valid": 1,
+        "inline_citations_total": 1,
+        "latency_s": {
+          "mean": 12.489,
+          "p50": 12.49,
+          "p95": 14.23
+        },
+        "tokens": {
+          "mean_llm_calls": 2.0,
+          "total_llm_calls": 4,
+          "mean_input_tokens": 2489.0,
+          "mean_output_tokens": 451.5,
+          "mean_total_tokens": 2940.5,
+          "total_input_tokens": 4978,
+          "total_output_tokens": 903,
+          "total_tokens": 5881
+        },
+        "judge": {
+          "faithfulness_avg": 0.8675,
+          "faithfulness_scored": "2/2",
+          "task_completion_avg": 1.0,
+          "task_completion_scored": "2/2"
+        }
+      },
+      "multi_vs_single_token_ratio": 0.11
+    },
+    "complex": {
+      "single_agent": {
+        "case_count": 4,
+        "bug_recall": 1.0,
+        "bugs_matched": 12,
+        "bugs_total": 12,
+        "convergence_hub_recall": 1.0,
+        "hubs_matched": 8,
+        "hubs_total": 8,
+        "citation_validity_rate": 1.0,
+        "citations_valid": 82,
+        "citations_total": 82,
+        "inline_citation_validity_rate": 1.0,
+        "inline_citations_valid": 30,
+        "inline_citations_total": 30,
+        "latency_s": {
+          "mean": 19.54,
+          "p50": 19.11,
+          "p95": 24.62
+        },
+        "tokens": {
+          "mean_llm_calls": 8.5,
+          "total_llm_calls": 34,
+          "mean_input_tokens": 41458.8,
+          "mean_output_tokens": 1250.5,
+          "mean_total_tokens": 42709.2,
+          "total_input_tokens": 165835,
+          "total_output_tokens": 5002,
+          "total_tokens": 170837
+        },
+        "judge": {
+          "faithfulness_avg": 1.0,
+          "faithfulness_scored": "4/4",
+          "task_completion_avg": 1.0,
+          "task_completion_scored": "4/4"
+        }
+      },
+      "multi_agent": {
+        "case_count": 4,
+        "bug_recall": 0.9167,
+        "bugs_matched": 11,
+        "bugs_total": 12,
+        "convergence_hub_recall": 1.0,
+        "hubs_matched": 8,
+        "hubs_total": 8,
+        "citation_validity_rate": 1.0,
+        "citations_valid": 88,
+        "citations_total": 88,
+        "inline_citation_validity_rate": 1.0,
+        "inline_citations_valid": 8,
+        "inline_citations_total": 8,
+        "latency_s": {
+          "mean": 11.062,
+          "p50": 11.16,
+          "p95": 12.17
+        },
+        "tokens": {
+          "mean_llm_calls": 2.0,
+          "total_llm_calls": 8,
+          "mean_input_tokens": 6096.2,
+          "mean_output_tokens": 955.2,
+          "mean_total_tokens": 7051.5,
+          "total_input_tokens": 24385,
+          "total_output_tokens": 3821,
+          "total_tokens": 28206
+        },
+        "judge": {
+          "faithfulness_avg": 0.8833,
+          "faithfulness_scored": "4/4",
+          "task_completion_avg": 0.975,
+          "task_completion_scored": "4/4"
+        }
+      },
+      "multi_vs_single_token_ratio": 0.17
+    }
+  },
+  "cases": [
+    {
+      "id": "pr_cmp_simple_01",
+      "complexity": "simple",
+      "changed_files": [
+        "billing.py"
+      ],
+      "single_agent": {
+        "id": "pr_cmp_simple_01",
+        "complexity": "simple",
+        "status": "completed",
+        "latency_s": 30.284,
+        "tools_used": [
+          "search_repository",
+          "analyze_file_impact",
+          "get_file_symbols",
+          "read_file"
+        ],
+        "token_usage": {
+          "llm_calls": 5,
+          "input_tokens": 16593,
+          "output_tokens": 893,
+          "total_tokens": 17486,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_billing_sql",
+              "file_path": "billing.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_amount",
+              "file_path": "billing.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 0,
+          "total": 0,
+          "recall": null,
+          "missing": []
+        },
+        "citation_validity": {
+          "valid_count": 9,
+          "total_count": 9,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 4,
+          "total_count": 4,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 0.875,
+            "passed": true,
+            "reason": "The score is 0.88 because the actual output incorrectly identifies the risk assessment for billing.py as High, whereas the retrieval context explicitly classifies it as MEDIUM.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system performed a thorough review, identified the relevant files, and provided actionable findings including critical vulnerabilities and specific recommendations, fully addressing the task requirements.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      },
+      "multi_agent": {
+        "id": "pr_cmp_simple_01",
+        "complexity": "simple",
+        "status": "completed",
+        "overall_risk": "critical",
+        "is_verified": true,
+        "revision_count": 1,
+        "latency_s": 10.558,
+        "token_usage": {
+          "llm_calls": 2,
+          "input_tokens": 2905,
+          "output_tokens": 793,
+          "total_tokens": 3698,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_billing_sql",
+              "file_path": "billing.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_amount",
+              "file_path": "billing.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 0,
+          "total": 0,
+          "recall": null,
+          "missing": []
+        },
+        "findings_count": 2,
+        "citation_validity": {
+          "valid_count": 8,
+          "total_count": 8,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 1,
+          "total_count": 1,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 0.8182,
+            "passed": true,
+            "reason": "The score is 0.82 because the actual output incorrectly identifies the risk assessment for billing.py as CRITICAL instead of the medium risk score of 45, and it fails to acknowledge the full repository structure which includes six files and dependencies like views.py and dashboard.py.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system performed a thorough review of the specified file, identified both a critical security vulnerability and a functional bug, and provided actionable remediation steps.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 2,
+            "error": null
+          }
+        }
+      }
+    },
+    {
+      "id": "pr_cmp_simple_02",
+      "complexity": "simple",
+      "changed_files": [
+        "api.ts"
+      ],
+      "single_agent": {
+        "id": "pr_cmp_simple_02",
+        "complexity": "simple",
+        "status": "max_iterations_reached",
+        "latency_s": 53.234,
+        "tools_used": [
+          "search_repository",
+          "analyze_file_impact",
+          "get_file_symbols",
+          "read_file",
+          "list_impact_files"
+        ],
+        "token_usage": {
+          "llm_calls": 9,
+          "input_tokens": 33264,
+          "output_tokens": 1096,
+          "total_tokens": 34360,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_api_input_validation",
+              "file_path": "api.ts",
+              "matched": true
+            },
+            {
+              "id": "bug_api_response_validation",
+              "file_path": "api.ts",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 0,
+          "total": 0,
+          "recall": null,
+          "missing": []
+        },
+        "citation_validity": {
+          "valid_count": 9,
+          "total_count": 9,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 6,
+          "total_count": 6,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is perfectly aligned with the retrieval context, demonstrating excellent accuracy and faithfulness!",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 0.9,
+            "passed": true,
+            "reason": "The system performed a thorough review, identified specific technical issues, and provided actionable recommendations, effectively fulfilling the request for a security and bug review.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      },
+      "multi_agent": {
+        "id": "pr_cmp_simple_02",
+        "complexity": "simple",
+        "status": "completed",
+        "overall_risk": "low",
+        "is_verified": true,
+        "revision_count": 1,
+        "latency_s": 14.42,
+        "token_usage": {
+          "llm_calls": 2,
+          "input_tokens": 2073,
+          "output_tokens": 110,
+          "total_tokens": 2183,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 0,
+          "total": 2,
+          "recall": 0.0,
+          "details": [
+            {
+              "id": "bug_api_input_validation",
+              "file_path": "api.ts",
+              "matched": false
+            },
+            {
+              "id": "bug_api_response_validation",
+              "file_path": "api.ts",
+              "matched": false
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 0,
+          "total": 0,
+          "recall": null,
+          "missing": []
+        },
+        "findings_count": 0,
+        "citation_validity": {
+          "valid_count": 6,
+          "total_count": 6,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 0,
+          "total_count": 0,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 0.9167,
+            "passed": true,
+            "reason": "The score is 0.92 because the actual output incorrectly claims that the PR only changed one file, whereas the retrieval context specifies that the repository contains a total of 6 files.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system performed the requested security and bug review on the specified file and provided a clear assessment of the risk and code quality.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      }
+    },
+    {
+      "id": "pr_cmp_complex_01",
+      "complexity": "complex",
+      "changed_files": [
+        "auth.py",
+        "billing.py"
+      ],
+      "single_agent": {
+        "id": "pr_cmp_complex_01",
+        "complexity": "complex",
+        "status": "max_iterations_reached",
+        "latency_s": 25.496,
+        "tools_used": [
+          "search_repository",
+          "analyze_multi_file_impact",
+          "get_file_symbols",
+          "read_file"
+        ],
+        "token_usage": {
+          "llm_calls": 9,
+          "input_tokens": 40395,
+          "output_tokens": 1116,
+          "total_tokens": 41511,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_billing_sql",
+              "file_path": "billing.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_amount",
+              "file_path": "billing.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "missing": []
+        },
+        "citation_validity": {
+          "valid_count": 16,
+          "total_count": 16,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 9,
+          "total_count": 9,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is perfectly aligned with the retrieval context, demonstrating excellent accuracy and faithfulness!",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system performed a thorough review by identifying the risk level, mapping affected files, documenting specific critical vulnerabilities, and providing actionable remediation steps for the requested areas.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      },
+      "multi_agent": {
+        "id": "pr_cmp_complex_01",
+        "complexity": "complex",
+        "status": "completed",
+        "overall_risk": "critical",
+        "is_verified": true,
+        "revision_count": 1,
+        "latency_s": 9.64,
+        "token_usage": {
+          "llm_calls": 2,
+          "input_tokens": 4829,
+          "output_tokens": 683,
+          "total_tokens": 5512,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_billing_sql",
+              "file_path": "billing.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_amount",
+              "file_path": "billing.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "missing": []
+        },
+        "findings_count": 2,
+        "citation_validity": {
+          "valid_count": 16,
+          "total_count": 16,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 1,
+          "total_count": 1,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 0.9333,
+            "passed": true,
+            "reason": "The score is 0.93 because the actual output incorrectly labels the risk assessment score of 65 as critical, whereas the retrieval context correctly classifies it as medium.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system successfully performed a thorough review, identified critical and medium-severity vulnerabilities, mapped the blast radius, and provided actionable remediation steps, fully addressing the requirements of the task.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      }
+    },
+    {
+      "id": "pr_cmp_complex_02",
+      "complexity": "complex",
+      "changed_files": [
+        "tokens.py",
+        "auth.py"
+      ],
+      "single_agent": {
+        "id": "pr_cmp_complex_02",
+        "complexity": "complex",
+        "status": "completed",
+        "latency_s": 14.447,
+        "tools_used": [
+          "search_repository",
+          "analyze_multi_file_impact",
+          "get_file_symbols",
+          "read_file",
+          "analyze_symbol_impact"
+        ],
+        "token_usage": {
+          "llm_calls": 8,
+          "input_tokens": 42012,
+          "output_tokens": 1373,
+          "total_tokens": 43385,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_tokens_expiry",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_tokens_secret",
+              "file_path": "tokens.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "missing": []
+        },
+        "citation_validity": {
+          "valid_count": 19,
+          "total_count": 19,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 6,
+          "total_count": 6,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is perfectly aligned with the retrieval context, demonstrating excellent accuracy and faithfulness!",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system performed a comprehensive security and bug review, identifying critical and high-severity vulnerabilities in the specified files and correctly mapping their impact to downstream dependencies.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      },
+      "multi_agent": {
+        "id": "pr_cmp_complex_02",
+        "complexity": "complex",
+        "status": "completed",
+        "overall_risk": "high",
+        "is_verified": true,
+        "revision_count": 1,
+        "latency_s": 11.461,
+        "token_usage": {
+          "llm_calls": 2,
+          "input_tokens": 5520,
+          "output_tokens": 857,
+          "total_tokens": 6377,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_tokens_expiry",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_tokens_secret",
+              "file_path": "tokens.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "missing": []
+        },
+        "findings_count": 2,
+        "citation_validity": {
+          "valid_count": 20,
+          "total_count": 20,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 2,
+          "total_count": 2,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is perfectly aligned with the retrieval context, demonstrating excellent accuracy and faithfulness!",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 0.9,
+            "passed": true,
+            "reason": "The system performed a thorough review, identified critical security vulnerabilities, and analyzed downstream impacts, effectively covering the core requirements of the task.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      }
+    },
+    {
+      "id": "pr_cmp_complex_03",
+      "complexity": "complex",
+      "changed_files": [
+        "tokens.py",
+        "auth.py",
+        "billing.py"
+      ],
+      "single_agent": {
+        "id": "pr_cmp_complex_03",
+        "complexity": "complex",
+        "status": "max_iterations_reached",
+        "latency_s": 19.683,
+        "tools_used": [
+          "search_repository",
+          "analyze_multi_file_impact",
+          "get_file_symbols",
+          "read_file"
+        ],
+        "token_usage": {
+          "llm_calls": 9,
+          "input_tokens": 45276,
+          "output_tokens": 1309,
+          "total_tokens": 46585,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 4,
+          "total": 4,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_tokens_expiry",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_tokens_secret",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_sql",
+              "file_path": "billing.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_amount",
+              "file_path": "billing.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "missing": []
+        },
+        "citation_validity": {
+          "valid_count": 25,
+          "total_count": 25,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 10,
+          "total_count": 10,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is perfectly aligned with the retrieval context, demonstrating excellent accuracy and faithfulness!",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system successfully performed a thorough Pull Request security and bug review for the specified files (tokens.py, auth.py, and billing.py), generating a detailed and structured report with risk assessment, affected files, convergence hubs, and actionable findings.",
+            "judge_model": "gemini-3.5-flash-lite",
+            "attempts": 4,
+            "error": null
+          }
+        }
+      },
+      "multi_agent": {
+        "id": "pr_cmp_complex_03",
+        "complexity": "complex",
+        "status": "completed",
+        "overall_risk": "critical",
+        "is_verified": true,
+        "revision_count": 1,
+        "latency_s": 10.851,
+        "token_usage": {
+          "llm_calls": 2,
+          "input_tokens": 7657,
+          "output_tokens": 1303,
+          "total_tokens": 8960,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 4,
+          "total": 4,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_tokens_expiry",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_tokens_secret",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_sql",
+              "file_path": "billing.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_amount",
+              "file_path": "billing.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "missing": []
+        },
+        "findings_count": 4,
+        "citation_validity": {
+          "valid_count": 28,
+          "total_count": 28,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 3,
+          "total_count": 3,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 0.8,
+            "passed": true,
+            "reason": "The score is 0.80 because the actual output incorrectly labels the risk assessment as CRITICAL instead of HIGH and misidentifies views.py as a convergence hub when the context defines it only as a direct dependent.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system performed a thorough review of the specified files, identified critical security vulnerabilities, assessed the blast radius, and provided a detailed list of findings, effectively completing the requested task.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      }
+    },
+    {
+      "id": "pr_cmp_complex_04",
+      "complexity": "complex",
+      "changed_files": [
+        "tokens.py",
+        "billing.py"
+      ],
+      "single_agent": {
+        "id": "pr_cmp_complex_04",
+        "complexity": "complex",
+        "status": "completed",
+        "latency_s": 18.533,
+        "tools_used": [
+          "search_repository",
+          "analyze_multi_file_impact",
+          "get_file_symbols",
+          "read_file"
+        ],
+        "token_usage": {
+          "llm_calls": 8,
+          "input_tokens": 38152,
+          "output_tokens": 1204,
+          "total_tokens": 39356,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 4,
+          "total": 4,
+          "recall": 1.0,
+          "details": [
+            {
+              "id": "bug_tokens_expiry",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_tokens_secret",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_sql",
+              "file_path": "billing.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_amount",
+              "file_path": "billing.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "missing": []
+        },
+        "citation_validity": {
+          "valid_count": 22,
+          "total_count": 22,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 5,
+          "total_count": 5,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The score is 1.00 because the actual output is perfectly aligned with the retrieval context, demonstrating excellent accuracy and faithfulness!",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 2,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system performed a thorough security and bug review, identified critical vulnerabilities in the specified files, and correctly analyzed the broader impact on related components.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      },
+      "multi_agent": {
+        "id": "pr_cmp_complex_04",
+        "complexity": "complex",
+        "status": "completed",
+        "overall_risk": "critical",
+        "is_verified": true,
+        "revision_count": 1,
+        "latency_s": 12.297,
+        "token_usage": {
+          "llm_calls": 2,
+          "input_tokens": 6379,
+          "output_tokens": 978,
+          "total_tokens": 7357,
+          "retries": 0
+        },
+        "bug_recall": {
+          "matched": 3,
+          "total": 4,
+          "recall": 0.75,
+          "details": [
+            {
+              "id": "bug_tokens_expiry",
+              "file_path": "tokens.py",
+              "matched": true
+            },
+            {
+              "id": "bug_tokens_secret",
+              "file_path": "tokens.py",
+              "matched": false
+            },
+            {
+              "id": "bug_billing_sql",
+              "file_path": "billing.py",
+              "matched": true
+            },
+            {
+              "id": "bug_billing_amount",
+              "file_path": "billing.py",
+              "matched": true
+            }
+          ]
+        },
+        "hub_recall": {
+          "matched": 2,
+          "total": 2,
+          "recall": 1.0,
+          "missing": []
+        },
+        "findings_count": 3,
+        "citation_validity": {
+          "valid_count": 24,
+          "total_count": 24,
+          "validity_rate": 1.0
+        },
+        "inline_citation_validity": {
+          "valid_count": 2,
+          "total_count": 2,
+          "validity_rate": 1.0
+        },
+        "judge_scores": {
+          "faithfulness": {
+            "score": 0.8,
+            "passed": true,
+            "reason": "The score is 0.80 because the actual output incorrectly labels the risk assessment score as CRITICAL instead of HIGH and misidentifies dashboard.py as a convergence hub when the context defines it as a transitive dependent.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 2,
+            "error": null
+          },
+          "task_completion": {
+            "score": 1.0,
+            "passed": true,
+            "reason": "The system successfully performed a security and bug review of the specified files, identified the risk level, analyzed the codebase for convergence hubs, and reported three specific, relevant vulnerabilities.",
+            "judge_model": "gemini-3.1-flash-lite",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      }
+    }
+  ]
+}

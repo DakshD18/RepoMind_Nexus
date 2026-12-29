@@ -1,0 +1,384 @@
+{
+  "version": "1.0.0",
+  "description": "Single-Agent (ReAct) vs. Multi-Agent (3-Agent LangGraph) PR Review Comparison Benchmark (6 cases: 2 simple, 4 complex)",
+  "cases": [
+    {
+      "id": "pr_cmp_simple_01",
+      "complexity": "simple",
+      "pr_title": "Update customer billing charge handling",
+      "pr_description": "Modifies charge_customer in billing.py for invoice creation.",
+      "changed_files": ["billing.py"],
+      "expected_affected_files": ["views.py", "dashboard.py"],
+      "expected_convergence_hubs": [],
+      "expected_bug_keywords": [
+        {
+          "id": "bug_billing_sql",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "keywords": ["sql", "injection", "interpolat", "parameteriz"],
+          "description": "Raw f-string SQL interpolation in charge_customer creates SQL injection risk."
+        },
+        {
+          "id": "bug_billing_amount",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "keywords": ["negative", "zero", "amount_cents", "amount", "bounds", "positive"],
+          "description": "Unchecked error path: charge_customer does not reject zero or negative amount_cents."
+        }
+      ],
+      "deterministic_single_answer": "### PR Review: Update customer billing charge handling\n\n- **Overall Risk:** HIGH\n- **Convergence Hubs:** None\n- **Affected Files:** `views.py`, `dashboard.py`\n\n#### Findings\n1. **[HIGH] SQL injection in `charge_customer`** (`billing.py:L13-L28`): Raw f-string SQL interpolation of `user_id` allows SQL injection; use parameterized queries.\n2. **[MEDIUM] Unchecked `amount_cents` bounds** (`billing.py:L13-L28`): Does not reject zero or negative `amount_cents` values before charging.",
+      "deterministic_findings": [
+        {
+          "severity": "high",
+          "category": "security",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "SQL injection via f-string interpolation in charge_customer",
+          "description": "charge_customer interpolates user_id directly into a raw SQL INSERT string.",
+          "recommendation": "Use parameterized SQL queries."
+        },
+        {
+          "severity": "medium",
+          "category": "error_handling",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "Unchecked zero or negative amount_cents in charge_customer",
+          "description": "charge_customer does not validate that amount_cents is strictly positive.",
+          "recommendation": "Raise ValueError when amount_cents <= 0."
+        }
+      ],
+      "deterministic_overall_risk": "high"
+    },
+    {
+      "id": "pr_cmp_simple_02",
+      "complexity": "simple",
+      "pr_title": "Adjust frontend checkout API client",
+      "pr_description": "Updates submitCheckout and fetchSubscriptionStatus TypeScript helpers in api.ts.",
+      "changed_files": ["api.ts"],
+      "expected_affected_files": [],
+      "expected_convergence_hubs": [],
+      "expected_bug_keywords": [
+        {
+          "id": "bug_api_input_validation",
+          "file_path": "api.ts",
+          "symbol_name": "submitCheckout",
+          "keywords": ["validat", "subtotal", "authtoken", "empty", "negative", "bearer"],
+          "description": "submitCheckout sends authToken and subtotalCents without validating empty token or non-positive amount."
+        },
+        {
+          "id": "bug_api_response_validation",
+          "file_path": "api.ts",
+          "symbol_name": "submitCheckout",
+          "keywords": ["res.json", "runtime", "schema", "type assertion", "unchecked", "parse"],
+          "description": "Unchecked `res.json() as Promise<CheckoutResponse>` type assertion skips runtime response validation."
+        }
+      ],
+      "deterministic_single_answer": "### PR Review: Adjust frontend checkout API client\n\n- **Overall Risk:** LOW\n- **Convergence Hubs:** None\n- **Affected Files:** None\n\n#### Findings\n1. **[LOW] Missing input validation in `submitCheckout`** (`api.ts:L9-L25`): `authToken` and `subtotalCents` are sent without validating empty tokens or non-positive amounts.\n2. **[LOW] Unchecked response type assertion** (`api.ts:L24-L24`): `res.json() as Promise<CheckoutResponse>` performs no runtime schema validation.",
+      "deterministic_findings": [
+        {
+          "severity": "low",
+          "category": "bug",
+          "file_path": "api.ts",
+          "symbol_name": "submitCheckout",
+          "start_line": 9,
+          "end_line": 25,
+          "title": "Missing client-side validation for authToken and subtotalCents",
+          "description": "submitCheckout forwards authToken and subtotalCents without checking for empty token or negative/zero subtotal.",
+          "recommendation": "Validate authToken is non-empty and subtotalCents > 0 before calling fetch."
+        },
+        {
+          "severity": "low",
+          "category": "error_handling",
+          "file_path": "api.ts",
+          "symbol_name": "submitCheckout",
+          "start_line": 20,
+          "end_line": 25,
+          "title": "Unchecked res.json() type assertion in submitCheckout",
+          "description": "Casts parsed JSON directly to CheckoutResponse without runtime schema verification.",
+          "recommendation": "Validate response payload fields at runtime before returning."
+        }
+      ],
+      "deterministic_overall_risk": "low"
+    },
+    {
+      "id": "pr_cmp_complex_01",
+      "complexity": "complex",
+      "pr_title": "Refactor auth middleware and billing charge flow",
+      "pr_description": "Co-modifies request authentication in auth.py and customer charging in billing.py.",
+      "changed_files": ["auth.py", "billing.py"],
+      "expected_affected_files": ["views.py", "dashboard.py"],
+      "expected_convergence_hubs": ["views.py", "dashboard.py"],
+      "expected_bug_keywords": [
+        {
+          "id": "bug_billing_sql",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "keywords": ["sql", "injection", "interpolat", "parameteriz"],
+          "description": "Raw f-string SQL interpolation in charge_customer creates SQL injection risk."
+        },
+        {
+          "id": "bug_billing_amount",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "keywords": ["negative", "zero", "amount_cents", "amount", "bounds", "positive"],
+          "description": "Unchecked error path: charge_customer does not reject zero or negative amount_cents."
+        }
+      ],
+      "deterministic_single_answer": "### PR Review: Refactor auth middleware and billing charge flow\n\n- **Overall Risk:** HIGH\n- **Convergence Hubs:** `views.py`, `dashboard.py`\n- **Affected Files:** `views.py`, `dashboard.py`\n\n#### Findings\n1. **[HIGH] SQL injection in `charge_customer`** (`billing.py:L13-L28`): Raw SQL interpolation of `user_id` allows injection attacks.\n2. **[MEDIUM] Unchecked `amount_cents`** (`billing.py:L13-L28`): Missing validation for zero or negative charge amounts.",
+      "deterministic_findings": [
+        {
+          "severity": "high",
+          "category": "security",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "SQL injection risk in charge_customer",
+          "description": "charge_customer builds raw SQL with f-string interpolation of user_id.",
+          "recommendation": "Switch to parameterized SQL queries."
+        },
+        {
+          "severity": "medium",
+          "category": "error_handling",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "Unchecked negative/zero amount_cents in charge_customer",
+          "description": "charge_customer accepts zero or negative amount_cents without error handling.",
+          "recommendation": "Reject amount_cents <= 0 with ValueError."
+        }
+      ],
+      "deterministic_overall_risk": "high"
+    },
+    {
+      "id": "pr_cmp_complex_02",
+      "complexity": "complex",
+      "pr_title": "Update JWT verification and auth middleware",
+      "pr_description": "Modifies token verification in tokens.py and bearer middleware in auth.py.",
+      "changed_files": ["tokens.py", "auth.py"],
+      "expected_affected_files": ["billing.py", "views.py", "dashboard.py"],
+      "expected_convergence_hubs": ["views.py", "dashboard.py"],
+      "expected_bug_keywords": [
+        {
+          "id": "bug_tokens_expiry",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "keywords": ["exp", "expir", "ttl", "indefinitely"],
+          "description": "verify_jwt_token skips exp timestamp validation, accepting expired tokens."
+        },
+        {
+          "id": "bug_tokens_secret",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "keywords": ["hardcoded", "fallback", "default_signing_secret", "secret"],
+          "description": "Hardcoded DEFAULT_SIGNING_SECRET fallback secret committed in source control."
+        }
+      ],
+      "deterministic_single_answer": "### PR Review: Update JWT verification and auth middleware\n\n- **Overall Risk:** CRITICAL\n- **Convergence Hubs:** `views.py`, `dashboard.py`\n- **Affected Files:** `billing.py`, `views.py`, `dashboard.py`\n\n#### Findings\n1. **[CRITICAL] Missing token expiry check in `verify_jwt_token`** (`tokens.py:L11-L31`): `exp` claim in `parts[2]` is never validated.\n2. **[HIGH] Hardcoded fallback signing secret** (`tokens.py:L8-L8`): `DEFAULT_SIGNING_SECRET` is hardcoded in source control.",
+      "deterministic_findings": [
+        {
+          "severity": "critical",
+          "category": "security",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "start_line": 11,
+          "end_line": 31,
+          "title": "Missing exp expiry check in verify_jwt_token",
+          "description": "verify_jwt_token does not validate the exp timestamp claim, allowing expired tokens indefinitely.",
+          "recommendation": "Parse parts[2] as integer timestamp and reject tokens where exp < time.time()."
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file_path": "tokens.py",
+          "symbol_name": "DEFAULT_SIGNING_SECRET",
+          "start_line": 7,
+          "end_line": 9,
+          "title": "Hardcoded fallback signing secret in tokens.py",
+          "description": "DEFAULT_SIGNING_SECRET uses a hardcoded fallback secret committed in source control.",
+          "recommendation": "Load the signing secret strictly from environment/secret manager."
+        }
+      ],
+      "deterministic_overall_risk": "critical"
+    },
+    {
+      "id": "pr_cmp_complex_03",
+      "complexity": "complex",
+      "pr_title": "Cross-cutting token, auth, and billing security update",
+      "pr_description": "Modifies tokens.py, auth.py, and billing.py across the checkout critical path.",
+      "changed_files": ["tokens.py", "auth.py", "billing.py"],
+      "expected_affected_files": ["views.py", "dashboard.py"],
+      "expected_convergence_hubs": ["views.py", "dashboard.py"],
+      "expected_bug_keywords": [
+        {
+          "id": "bug_tokens_expiry",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "keywords": ["exp", "expir", "ttl", "indefinitely"],
+          "description": "verify_jwt_token skips exp timestamp validation, accepting expired tokens."
+        },
+        {
+          "id": "bug_tokens_secret",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "keywords": ["hardcoded", "fallback", "default_signing_secret", "secret"],
+          "description": "Hardcoded DEFAULT_SIGNING_SECRET fallback secret committed in source control."
+        },
+        {
+          "id": "bug_billing_sql",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "keywords": ["sql", "injection", "interpolat", "parameteriz"],
+          "description": "Raw f-string SQL interpolation in charge_customer creates SQL injection risk."
+        },
+        {
+          "id": "bug_billing_amount",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "keywords": ["negative", "zero", "amount_cents", "amount", "bounds", "positive"],
+          "description": "Unchecked error path: charge_customer does not reject zero or negative amount_cents."
+        }
+      ],
+      "deterministic_single_answer": "### PR Review: Cross-cutting token, auth, and billing security update\n\n- **Overall Risk:** CRITICAL\n- **Convergence Hubs:** `views.py`, `dashboard.py`\n- **Affected Files:** `views.py`, `dashboard.py`\n\n#### Findings\n1. **[CRITICAL] Missing token expiry validation in `verify_jwt_token`** (`tokens.py:L11-L31`): `exp` claim is ignored.\n2. **[HIGH] Hardcoded fallback secret** (`tokens.py:L8-L8`): `DEFAULT_SIGNING_SECRET` should not be hardcoded.\n3. **[HIGH] SQL injection in `charge_customer`** (`billing.py:L13-L28`): Raw SQL interpolation of `user_id`.\n4. **[MEDIUM] Unchecked `amount_cents`** (`billing.py:L13-L28`): Missing positive bounds check.",
+      "deterministic_findings": [
+        {
+          "severity": "critical",
+          "category": "security",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "start_line": 11,
+          "end_line": 31,
+          "title": "Missing exp expiry check in verify_jwt_token",
+          "description": "verify_jwt_token does not enforce token expiration.",
+          "recommendation": "Reject tokens with exp < time.time()."
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file_path": "tokens.py",
+          "symbol_name": "DEFAULT_SIGNING_SECRET",
+          "start_line": 7,
+          "end_line": 9,
+          "title": "Hardcoded fallback signing secret",
+          "description": "DEFAULT_SIGNING_SECRET is hardcoded in tokens.py.",
+          "recommendation": "Require signing secret from environment."
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "SQL injection in charge_customer",
+          "description": "Raw f-string SQL query interpolation in charge_customer.",
+          "recommendation": "Use parameterized SQL queries."
+        },
+        {
+          "severity": "medium",
+          "category": "error_handling",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "Unchecked zero or negative amount_cents",
+          "description": "charge_customer does not validate amount_cents > 0.",
+          "recommendation": "Raise ValueError when amount_cents <= 0."
+        }
+      ],
+      "deterministic_overall_risk": "critical"
+    },
+    {
+      "id": "pr_cmp_complex_04",
+      "complexity": "complex",
+      "pr_title": "Adjust token verification and billing charge pipeline",
+      "pr_description": "Simultaneously modifies tokens.py and billing.py (both impacting views.py and dashboard.py).",
+      "changed_files": ["tokens.py", "billing.py"],
+      "expected_affected_files": ["auth.py", "views.py", "dashboard.py"],
+      "expected_convergence_hubs": ["views.py", "dashboard.py"],
+      "expected_bug_keywords": [
+        {
+          "id": "bug_tokens_expiry",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "keywords": ["exp", "expir", "ttl", "indefinitely"],
+          "description": "verify_jwt_token skips exp timestamp validation, accepting expired tokens."
+        },
+        {
+          "id": "bug_tokens_secret",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "keywords": ["hardcoded", "fallback", "default_signing_secret", "secret"],
+          "description": "Hardcoded DEFAULT_SIGNING_SECRET fallback secret committed in source control."
+        },
+        {
+          "id": "bug_billing_sql",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "keywords": ["sql", "injection", "interpolat", "parameteriz"],
+          "description": "Raw f-string SQL interpolation in charge_customer creates SQL injection risk."
+        },
+        {
+          "id": "bug_billing_amount",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "keywords": ["negative", "zero", "amount_cents", "amount", "bounds", "positive"],
+          "description": "Unchecked error path: charge_customer does not reject zero or negative amount_cents."
+        }
+      ],
+      "deterministic_single_answer": "### PR Review: Adjust token verification and billing charge pipeline\n\n- **Overall Risk:** CRITICAL\n- **Convergence Hubs:** `views.py`, `dashboard.py`\n- **Affected Files:** `auth.py`, `views.py`, `dashboard.py`\n\n#### Findings\n1. **[CRITICAL] Missing token expiry check in `verify_jwt_token`** (`tokens.py:L11-L31`): Expired tokens remain valid.\n2. **[HIGH] Hardcoded fallback secret** (`tokens.py:L8-L8`): `DEFAULT_SIGNING_SECRET` should come from env.\n3. **[HIGH] SQL injection in `charge_customer`** (`billing.py:L13-L28`): Raw SQL interpolation of `user_id`.\n4. **[MEDIUM] Unchecked `amount_cents`** (`billing.py:L13-L28`): Reject negative or zero values.",
+      "deterministic_findings": [
+        {
+          "severity": "critical",
+          "category": "security",
+          "file_path": "tokens.py",
+          "symbol_name": "verify_jwt_token",
+          "start_line": 11,
+          "end_line": 31,
+          "title": "Missing token expiry validation",
+          "description": "verify_jwt_token does not verify exp timestamp.",
+          "recommendation": "Reject expired tokens."
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file_path": "tokens.py",
+          "symbol_name": "DEFAULT_SIGNING_SECRET",
+          "start_line": 7,
+          "end_line": 9,
+          "title": "Hardcoded fallback secret in tokens.py",
+          "description": "DEFAULT_SIGNING_SECRET is hardcoded.",
+          "recommendation": "Read signing secret from env."
+        },
+        {
+          "severity": "high",
+          "category": "security",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "SQL injection in charge_customer",
+          "description": "Raw f-string SQL interpolation in charge_customer.",
+          "recommendation": "Use parameterized SQL queries."
+        },
+        {
+          "severity": "medium",
+          "category": "error_handling",
+          "file_path": "billing.py",
+          "symbol_name": "charge_customer",
+          "start_line": 13,
+          "end_line": 28,
+          "title": "Unchecked amount_cents in charge_customer",
+          "description": "No check for zero or negative amount_cents.",
+          "recommendation": "Raise ValueError when amount_cents <= 0."
+        }
+      ],
+      "deterministic_overall_risk": "critical"
+    }
+  ]
+}
